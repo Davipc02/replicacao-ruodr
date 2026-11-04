@@ -1,0 +1,9 @@
+# dados, ambiente, pesos e saídas grandes (não versionar)
+data/
+.venv/
+weights/
+runs/
+results/**/predictions/
+__pycache__/
+*.pyc
+*.cache
