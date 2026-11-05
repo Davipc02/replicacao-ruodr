@@ -1,0 +1,103 @@
+{
+ "gerado_em": "2026-11-05T14:13:48",
+ "O": {
+  "train": {
+   "imagens": 9800,
+   "links_criados_ou_corrigidos": 0,
+   "caixas_no_json": 51935,
+   "caixas_escritas": 51934,
+   "caixas_recortadas": 0,
+   "caixas_descartadas": 1,
+   "arquivos_de_rotulo_vazios": 0,
+   "sobras_removidas": 0
+  },
+  "test_filtered_imagens": 4199,
+  "test": {
+   "imagens": 4200,
+   "links_criados_ou_corrigidos": 0,
+   "caixas_no_json": 22969,
+   "caixas_escritas": 22969,
+   "caixas_recortadas": 0,
+   "caixas_descartadas": 0,
+   "arquivos_de_rotulo_vazios": 0,
+   "sobras_removidas": 0
+  }
+ },
+ "N": {
+  "train": {
+   "imagens": 9800,
+   "links_criados_ou_corrigidos": 0,
+   "caixas_no_json": 203079,
+   "caixas_escritas": 203062,
+   "caixas_recortadas": 1441,
+   "caixas_descartadas": 17,
+   "arquivos_de_rotulo_vazios": 6,
+   "sobras_removidas": 0
+  },
+  "test_filtered_imagens": 4134,
+  "test": {
+   "imagens": 4200,
+   "links_criados_ou_corrigidos": 0,
+   "caixas_no_json": 60482,
+   "caixas_escritas": 60478,
+   "caixas_recortadas": 761,
+   "caixas_descartadas": 4,
+   "arquivos_de_rotulo_vazios": 5,
+   "sobras_removidas": 0
+  }
+ },
+ "validacao_N_vs_YOLO_zip": {
+  "train": {
+   "imagens": 9800,
+   "imagens_identicas_sem_recorte": 8675,
+   "imagens_com_numero_de_linhas_diferente": 0,
+   "caixas_no_zip": 203079,
+   "caixas_identicas_sem_recorte": 201634,
+   "maior_diferenca_absoluta": 0.21763617260787993,
+   "caixas_diferentes_apos_recorte_e_descarte": 17
+  },
+  "test": {
+   "imagens": 4200,
+   "imagens_identicas_sem_recorte": 3570,
+   "imagens_com_numero_de_linhas_diferente": 0,
+   "caixas_no_zip": 60482,
+   "caixas_identicas_sem_recorte": 59720,
+   "maior_diferenca_absoluta": 0.27812499999999996,
+   "caixas_diferentes_apos_recorte_e_descarte": 4
+  }
+ },
+ "ultralytics": {
+  "O_train": {
+   "encontradas": 9800,
+   "sem_rotulo": 0,
+   "vazias": 0,
+   "corrompidas": 0,
+   "total": 9800,
+   "caixas": 51934
+  },
+  "O_test": {
+   "encontradas": 4200,
+   "sem_rotulo": 0,
+   "vazias": 0,
+   "corrompidas": 0,
+   "total": 4200,
+   "caixas": 22969
+  },
+  "N_train": {
+   "encontradas": 9800,
+   "sem_rotulo": 0,
+   "vazias": 6,
+   "corrompidas": 0,
+   "total": 9800,
+   "caixas": 203061
+  },
+  "N_test": {
+   "encontradas": 4200,
+   "sem_rotulo": 0,
+   "vazias": 5,
+   "corrompidas": 0,
+   "total": 4200,
+   "caixas": 60478
+  }
+ }
+}

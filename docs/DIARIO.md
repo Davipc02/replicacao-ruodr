@@ -141,13 +141,85 @@ mkdir -p scripts configs results
 uv pip freeze --python .venv | grep -E "^(torch|...)==" > requirements-lock.txt
 git init
 ```
-**Por quê:** versionar scripts, configs, documentos e resultados pequenos; deixar dados e pesos fora do git (D-25). Os commits são feitos em nome do residente e ficam só na máquina local, sem repositório remoto. Por pedido do residente, as mensagens não levam a linha de coautoria do assistente.
+**Por quê:** versionar scripts, configs, documentos e resultados pequenos; deixar dados e pesos fora do git (D-25). Os commits são feitos em nome do residente. Por pedido do residente, as mensagens não levam a linha de coautoria do assistente. (O repositório remoto foi criado depois; ver entrada 7.)
 
 **Pedido do residente:** registrar tudo, com comandos e justificativas, porque o trabalho integra o TCC. Por isso foram criados este diário e os documentos `DECISOES.md`, `ACHADOS.md` e `VALORES_DO_ARTIGO.md`.
 
+### 7. Repositório privado no GitHub
+**Por quê:** ter backup e poder mostrar o trabalho ao orientador. Só sobe o que está no git: código, configs e documentos. Dados, imagens, ambiente e pesos ficam fora (`.gitignore`).
+
+```bash
+# [residente]
+gh repo create Davipc02/replicacao-ruodr --private --source=/home/davipc/workspace/ArtigosResid/replicacao-ruodr --remote=origin --push --description "..."
+```
+**Resultado:** repositório privado `Davipc02/replicacao-ruodr` (branch `master`), com o commit `09542d9`. A partir daqui, o residente faz cada `push` (`git -C .../replicacao-ruodr push`). O assistente faz os commits locais, em nome do residente e sem linha de coautoria.
+
+## 2026-11-05
+
+### 1. Ajustes do residente nos documentos
+O residente editou os documentos à mão: tirou a entrada sobre a leitura do PDF e o achado sobre o recall do plano, e ajustou as referências. Essas edições foram commitadas separadamente (`199eb7b`, "Ajustes do residente nos documentos"), para o histórico distinguir as edições dele das do assistente.
+
+### 2. Revisão das decisões D-07, D-08 e D-17
+**Por quê:** o residente pediu uma explicação detalhada antes de aprovar. Ao preparar a explicação, o assistente conferiu os fatos e encontrou dois erros no próprio registro.
+
+```bash
+# [assistente], só leitura
+.venv/bin/python -I -c "from ultralytics.data.converter import coco91_to_coco80_class as f; m=f(); print([m[i-1] for i in range(1,11)])"
+#   → [0, 1, ..., 9]: para as classes 1 a 10, o remapeamento do Ultralytics é igual a category_id − 1
+sed -n 245,345p .venv/.../ultralytics/data/converter.py      # convert_coco: descarta w/h <= 0, não recorta na borda
+gh api repos/Ali-Awad/Annotations-Toolkit/contents/src/anno_utils/convert.py   # kit dos autores: recorta (clamp=True), mantém degeneradas
+# inspeção do YOLO.zip (zipfile, em memória) e contagem das imagens que a checagem do Ultralytics rejeitaria
+```
+**Correções no registro:**
+- **D-07:** a justificativa inicial dizia que o remapeamento de classes do `convert_coco` seria errado aqui. Não é.
+- **A-06:** dava a entender que as cerca de 2.200 caixas fora da borda fariam o Ultralytics descartar muitas imagens. Na verdade, sem recorte, seriam só 4 de treino e 1 de teste.
+
+As duas correções estão anotadas nos próprios documentos.
+
+**Decisão do residente:** aprovou D-03, D-05, D-06, D-07 (com a justificativa revisada: a mesma regra para O e N), D-08 e D-17. Status alterado para "adotada (05/11/2026)" em [DECISOES.md](DECISOES.md).
+
+### 3. Módulo comum e verificação dos dados
+**Por quê:** transformar as verificações manuais de 04/11 (entrada 5) num script que qualquer pessoa possa rodar e obter os mesmos números.
+
+Arquivos criados:
+- `scripts/common.py`: funções compartilhadas (caminhos, IoU, pareamento, filtro de mais de 100 caixas, reescala para 800×600, tabelas);
+- `scripts/verificar_dados.py`: as verificações.
+
+```bash
+# [assistente]
+.venv/bin/python scripts/verificar_dados.py     # cerca de 5 s
+```
+**Saída:** `results/verificacao/verificacao_dados.md` e `.json`.
+
+**Principais resultados:**
+- Confirma os números dos achados A-02 a A-08.
+- **Novo:** as 291 caixas a mais do RUOD-R em relação à Figura 3 estão espalhadas por 9 das 10 classes (corals +138, fish +42, ...); o RUOD original bate com a figura em todas as classes (A-02).
+- **Filtro:** o nosso filtro de mais de 100 caixas reproduz exatamente as imagens do "Filtered RUOD-R" dos autores (236 de treino e 66 de teste). No RUOD, remove 1 imagem de teste com 195 caixas, como no artigo. Essa imagem está entre as 66 de N (A-03, D-06).
+
+### 4. Preparação dos dados para o Ultralytics
+**Por quê:** o Ultralytics só treina no formato YOLO e acha os rótulos pela troca de `/images/` por `/labels/` no caminho (D-03, D-07).
+
+Arquivo criado: `scripts/prepare_data.py`.
+```bash
+# [assistente]
+.venv/bin/python scripts/prepare_data.py        # cerca de 10 s; pode ser rodado de novo
+```
+**Saída:**
+- `data/ruod/` e `data/ruodr/` (links das imagens e rótulos YOLO);
+- `data/{ruod,ruodr}.yaml` e `data/{ruod,ruodr}_teste_filtrado.yaml`;
+- as listas `test_all.txt` e `test_filtered.txt` em cada árvore;
+- o relatório `results/preparacao/preparacao_dados.md` e `.json`.
+
+**Resultados:**
+- **Rótulos escritos:**
+  - O: 51.934 no treino (1 caixa descartada: a da imagem com EXIF, D-17) e 22.969 no teste;
+  - N: 203.062 no treino (1.441 recortadas na borda, 17 descartadas) e 60.478 no teste (761 recortadas, 4 descartadas).
+- **Listas de teste:** O com 4.199 imagens filtradas; N com 4.134.
+- **Validação contra o YOLO.zip dos autores:** sem o descarte, a nossa conversão é idêntica ao zip. As únicas diferenças são as 21 caixas que descartamos, que no zip são linhas inválidas (A-12).
+- **Conferência com o carregador do próprio Ultralytics:** 0 imagens corrompidas nas quatro partições. O Ultralytics remove sozinho 1 rótulo duplicado no treino de N (A-07).
+- **Espaço:** as duas árvores somam 114 MB, só de rótulos. O disco ficou com 77 GB livres.
+
 ### Próximos passos
-1. `scripts/verificar_dados.py`: reproduzir as verificações da entrada 5.
-2. `scripts/prepare_data.py`: árvores `data/ruod/` e `data/ruodr/` com links e rótulos YOLO (D-03, D-07), validados contra o YOLO.zip dos autores.
-3. `scripts/secao4.py`: replicar a Seção IV e gerar a tabela "reportado × replicado".
-4. Scripts de avaliação, UIQM e teste rápido na GPU local.
-5. README com as instruções dos 2 treinos.
+1. `scripts/secao4.py`: replicar a Seção IV e gerar a tabela "reportado × replicado".
+2. Scripts de avaliação (4 cenários, subconjunto pareado, O\*, tamanhos, UIQM) e teste rápido na GPU local.
+3. Configuração e README dos 2 treinos do YOLO11x.
