@@ -48,7 +48,7 @@ Exemplo:
 2. **Mesmo domínio** (O→O e N→N, Tabela 4):
    - mAP50 em O→O de 0,861.
    - Queda de cerca de 4,6 pontos em mAP50-95 de O→O para N→N.
-   - Recall em O→O de 0,898 e em N→N de 0,854. (Corrigido em 04/11/2026: a versão inicial do plano atribuía 0,898 ao N→N; ver `docs/ACHADOS.md`, A-01. A lista completa de valores está em `docs/VALORES_DO_ARTIGO.md`.)
+   - Recall em O→O de 0,898 e em N→N de 0,854. (Corrigido em 04/11/2026: a versão inicial do plano atribuía 0,898 ao N→N. A lista completa de valores está em `docs/VALORES_DO_ARTIGO.md`.)
 3. **Domínio cruzado** (N→O e O→N, Tabela 6): mAP50 em N→O de 0,759; em O→N, mAP50 de 0,632 e recall de 0,504.
 4. **Subconjunto pareado** (Tabela 5): mAP50-95 de 0,684 em O→O para 0,693 em N→N.
 5. **Taxa de virada / O\*** (Tabela 7): falsos positivos de O→O que casam com uma caixa do RUOD-R com IoU ≥ 0,5 viram verdadeiros positivos. O artigo relata "até 38%" entre os quatro detectores.

@@ -17,19 +17,7 @@ Convenções:
 
 ## 2026-11-04
 
-### 1. Leitura do plano e extração das tabelas do artigo
-**Por quê:** as Tabelas 1 a 9 do PDF são imagens, então o `pdftotext` não traz os valores. É preciso renderizar as páginas.
-
-```bash
-# [assistente], a partir de ArtigosResid/
-pdftotext -layout Busca3/RUOD-R_A_High-Fidelity_Re-Annotated_Benchmark_for_Underwater_Object_Detection.pdf <scratch>/ruodr.txt
-pdftoppm -r 130 -png -f 6 -l 13 Busca3/RUOD-R_...pdf <scratch>/p        # páginas 6–13
-pdftoppm -r 400 -png -f 8 -l 8 -x 1650 -y 3480 -W 1350 -H 200 ... <scratch>/t2   # recorte da Tabela 2
-pdftoppm -r 300 -png -f 14 -l 14 -x 120 -y 280 -W 1400 -H 1300 ... <scratch>/t89 # Tabelas 8 e 9
-```
-**Resultado:** valores transcritos em [VALORES_DO_ARTIGO.md](VALORES_DO_ARTIGO.md). Achados A-01 (erro do plano no recall), A-02 (totais divergentes no próprio artigo), A-09 e A-10 (inferências sobre o método).
-
-### 2. Levantamento das fontes de dados
+### 1. Levantamento das fontes de dados
 **Por quê:** saber o que baixar, de onde e quanto ocupa, antes de qualquer download.
 
 ```bash
@@ -47,7 +35,7 @@ curl -s https://pypi.org/pypi/<pacote>/json                  # versões atuais
   - redimensionar para 800×600 escala x e y de forma independente, recorta na borda e recalcula a área como w·h (base de D-15);
   - o filtro mantém imagens com 100 caixas ou menos (base de D-06).
 
-### 3. Downloads e ambiente (feitos pelo residente)
+### 2. Downloads e ambiente (feitos pelo residente)
 **Por quê:** o residente prefere executar os downloads e instalações ele mesmo, para ter controle do que entra na máquina (D-04).
 
 ```bash
@@ -75,7 +63,7 @@ curl -L -o .../weights/yolo11n.pt https://github.com/ultralytics/assets/releases
 rm -r .../replicacao-ruodr/data/raw/RUOD_tar
 ```
 
-### 4. Avaliação dos recursos computacionais
+### 3. Avaliação dos recursos computacionais
 **Por quê:** decidir onde treinar sem faltar disco nem tempo.
 
 ```bash
@@ -95,7 +83,7 @@ grep -n "accumulate =" .venv/.../ultralytics/engine/trainer.py
 - **Opções avaliadas:** GPU do CEIA, Colab Pro (cerca de US$ 10 por mês), Kaggle (grátis, sessões curtas), aluguel e a GPU local.
 - **Decisão do residente:** verificar o acesso às GPUs do CEIA; se não houver, alugar (D-18).
 
-### 5. Instalação do PyTorch com CUDA e o problema de DNS
+### 4. Instalação do PyTorch com CUDA e o problema de DNS
 **Por quê:** com uma GPU local, o teste rápido e a inferência rodam muito mais rápido do que na CPU.
 
 ```bash
@@ -125,7 +113,7 @@ UV_HTTP_TIMEOUT=300 uv pip install --python .../.venv "torch==2.15.0+cu132" "tor
 
 **Solução definitiva (documentada, não aplicada):** `sudo nmcli connection modify netplan-enp4s0 ipv4.dns "1.1.1.1 8.8.8.8" ipv4.ignore-auto-dns yes ipv6.ignore-auto-dns yes` seguido de `sudo nmcli device reapply enp4s0`. Para desfazer: o mesmo `modify` com `ipv4.dns ""` e `ignore-auto-dns no`.
 
-### 6. Verificações iniciais dos dados
+### 5. Verificações iniciais dos dados
 **Por quê:** conferir se os arquivos publicados batem com o artigo e se há algo que quebre o treino ou a avaliação, antes de converter.
 
 **O que foi verificado (assistente, só leitura). Será transformado em `scripts/verificar_dados.py`:**
@@ -145,7 +133,7 @@ UV_HTTP_TIMEOUT=300 uv pip install --python .../.venv "torch==2.15.0+cu132" "tor
   - o `val` com `save_json` grava `file_name` em cada predição (D-13);
   - a telemetria está ligada por padrão (`sync: true`), o que motiva D-16.
 
-### 7. Estrutura do projeto
+### 6. Estrutura do projeto
 ```bash
 # [assistente]
 mkdir -p scripts configs results
@@ -158,7 +146,7 @@ git init
 **Pedido do residente:** registrar tudo, com comandos e justificativas, porque o trabalho integra o TCC. Por isso foram criados este diário e os documentos `DECISOES.md`, `ACHADOS.md` e `VALORES_DO_ARTIGO.md`.
 
 ### Próximos passos
-1. `scripts/verificar_dados.py`: reproduzir as verificações da entrada 6.
+1. `scripts/verificar_dados.py`: reproduzir as verificações da entrada 5.
 2. `scripts/prepare_data.py`: árvores `data/ruod/` e `data/ruodr/` com links e rótulos YOLO (D-03, D-07), validados contra o YOLO.zip dos autores.
 3. `scripts/secao4.py`: replicar a Seção IV e gerar a tabela "reportado × replicado".
 4. Scripts de avaliação, UIQM e teste rápido na GPU local.

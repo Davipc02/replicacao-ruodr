@@ -6,12 +6,6 @@ Notação: **O** = anotações originais do RUOD; **N** = anotações novas do R
 
 ---
 
-## A-01. Erro no plano: o recall de 0,898 é do O→O, não do N→N
-
-- **Evidência:** na Tabela 4 do artigo, o YOLOv11 tem recall de 0,898 em O→O e de 0,854 em N→N. O texto da Seção VI-B confirma: "Recall collapsed (e.g., from 0.898 in Table 4 to 0.504 in Table 6 for YOLOv11)". A queda é de O→O para O→N.
-- **Verificação:** leitura da Tabela 4, renderizada da página 11 do PDF.
-- **Tratamento:** o PLANO.md tinha "Recall em N→N de 0,898"; a lista correta de valores está em [VALORES_DO_ARTIGO.md](VALORES_DO_ARTIGO.md).
-
 ## A-02. O total de instâncias do RUOD-R difere entre o texto, a figura e os arquivos publicados
 
 | Fonte | RUOD (O) | RUOD-R (N) |

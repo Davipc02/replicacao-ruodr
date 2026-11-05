@@ -2,7 +2,7 @@
 
 Awad et al., "RUOD-R: A High-Fidelity Re-Annotated Benchmark for Underwater Object Detection", IEEE Access, v. 14, p. 60030–60046, 2026. DOI 10.1109/ACCESS.2026.3685121.
 
-As Tabelas 1 a 9 são imagens no PDF. Os valores foram lidos das páginas renderizadas com `pdftoppm` (ver [DIARIO.md](DIARIO.md), entrada 1). Esta é a referência para as tabelas "reportado × replicado". A coluna do YOLOv11 é o alvo; os outros detectores ficam como contexto. As notas apontam para [ACHADOS.md](ACHADOS.md).
+As Tabelas 1 a 9 são imagens no PDF. Os valores foram lidos das páginas renderizadas com `pdftoppm`. Esta é a referência para as tabelas "reportado × replicado". A coluna do YOLOv11 é o alvo; os outros detectores ficam como contexto. As notas apontam para [ACHADOS.md](ACHADOS.md).
 
 Notação: O = rótulos originais (RUOD); N = rótulos novos (RUOD-R); X→Y = treinado em X, testado em Y.
 
