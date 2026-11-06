@@ -47,7 +47,7 @@ Valores do artigo: `yolo11x.pt` (COCO), 50 épocas, batch 16, SGD (momentum 0,93
 | D-23 | `conf=0.05`, NMS `iou=0.7` | proposta | Valores do artigo (Seção V-B). O padrão de `conf` do `val` é 0,001. | — |
 | D-14 | P e R calculadas a IoU 0,5 sobre todas as detecções com confiança ≥ 0,05: média por classe, com o valor global (micro) para comparação | proposta | É o que torna os números do artigo consistentes entre si (A-10). | P e R do Ultralytics (no ponto de F1 máximo). |
 | D-15 | Faixas de tamanho calculadas em 800×600, reescalando as caixas (não as imagens), com área = w·h | proposta | Tabelas 1 e 8 do artigo; critério do `anno_utils/coco/resize.py` dos autores. O IoU não muda com a reescala, então o mAP geral fica igual. | Redimensionar as imagens (gasta disco e tempo, e o resultado é o mesmo). |
-| D-20 | UIQM de Panetta et al. (2016) implementado em NumPy; subconjunto = 30% das imagens de teste com menor UIQM (percentil 30) | pendente | O limiar de 0,095 do artigo depende da implementação (A-11); o percentil não depende. | Usar o limiar fixo de 0,095. |
+| D-20 | UIQM de Panetta et al. (2016) implementado em NumPy; subconjunto = 30% das imagens de teste com menor UIQM (percentil 30) | pendente | É o critério do próprio artigo (Seção VI-D: o corte corresponde ao percentil 30). O valor de 0,095 depende da implementação (A-11); o percentil reduz essa dependência, mas não a elimina (ver a ressalva e o teste de contagem de caixas em A-11). | Usar o limiar fixo de 0,095. |
 
 ## Ambiente e procedimento
 

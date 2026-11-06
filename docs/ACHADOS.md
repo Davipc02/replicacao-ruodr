@@ -59,23 +59,58 @@ Notação: **O** = anotações originais do RUOD; **N** = anotações novas do R
 - **Por que importa:** o COCOeval usa `area` para separar pequenos, médios e grandes. Não afeta o mAP geral, só as faixas de tamanho.
 - **Tratamento:** a análise por tamanho é feita em 800×600 com área = w·h, recalculada como faz o kit de utilitários dos autores (`anno_utils/coco/resize.py`). Ver D-15.
 
-## A-09. A Tabela 2 e a Figura 7 usam pareamentos diferentes (inferência)
+## A-09. A Tabela 2 e a Figura 7 dão números diferentes porque usam pareamentos diferentes
 
-- **Evidência:** a Tabela 2 dá TP = 66.877, FP = 8.026 e FN = 196.386, com TP + FP = 74.903 (total de O) e TP + FN = 263.263 (total de N). A Figura 7 (matriz de confusão) tem diagonal de 66.872, cerca de 430 casos fora da diagonal, linha de FP com soma 7.591 e coluna de FN com soma 195.957.
-- **Interpretação:** a Tabela 2 casa caixas **da mesma classe**, e a Figura 7 casa caixas **de qualquer classe** (por isso há confusões fora da diagonal). As diferenças de FP (435) e de FN (429) correspondem justamente às confusões de classe.
-- **Tratamento:** o script da Seção IV calcula as duas versões.
+- **Contexto:** na Seção IV, sem treinar nenhum modelo, os autores comparam as duas anotações das mesmas imagens. Tomam N como gabarito e, em cada imagem, pareiam cada caixa de O com uma caixa de N que a sobreponha com IoU ≥ 0,5. Caixa pareada = TP (o RUOD anotou o objeto); caixa só em O = FP; caixa só em N = FN (objeto que o RUOD não anotou). O resultado aparece duas vezes:
+  - na Tabela 2, só os totais;
+  - na Figura 7, uma matriz de confusão por classe. As linhas são a classe em N, e as colunas, a classe em O. A diagonal tem os pares com a mesma classe; fora da diagonal ficam os pares com classes diferentes (por exemplo, "fish" em O e "corals" em N); a última linha é o FP e a última coluna, o FN.
+- **Evidência:** os números das duas não batem. O total fora da diagonal (441) foi obtido em 05/11/2026 somando as células da Figura 7 (página 8 do PDF).
 
-## A-10. A precisão das Tabelas 4 e 7 é a fração de detecções corretas com confiança ≥ 0,05 (inferência)
+| | Tabela 2 | Figura 7 |
+|---|---:|---:|
+| Pares com a mesma classe (TP; na figura, a diagonal) | 66.877 | 66.872 |
+| Pares com classes diferentes (fora da diagonal) | não há | 441 |
+| Só em O (FP) | 8.026 | 7.591 |
+| Só em N (FN) | 196.386 | 195.957 |
+| Total de O (pares + FP) | 74.903 | 74.904 |
+| Total de N (pares + FN) | 263.263 | 263.270 |
 
-- **Evidência:** no YOLOv11, a precisão sobe de 0,559 (O→O) para 0,725 (O→O\*), com taxa de virada de 38,1%. Se P = TP / detecções, as detecções erradas são 1 − 0,559 = 0,441; viram TP 38,1% delas, o que dá P\* = 0,559 + 0,441 × 0,381 = 0,727 ≈ 0,725.
-- **Consequência:** P e R não são os valores do Ultralytics, que ficam no ponto de F1 máximo. São contagens a IoU 0,5 sobre todas as detecções com confiança ≥ 0,05.
+- **Interpretação:** a Tabela 2 só pareia caixas **da mesma classe** (a Seção IV-D fala em critério de pareamento por classe), e a Figura 7 pareia caixas **de qualquer classe** (a legenda diz que as células fora da diagonal são erros de classificação). Um objeto marcado como "fish" em O e "corals" em N forma um par na Figura 7. Na Tabela 2, as duas caixas não podem ser pareadas: a de O vira FP e a de N vira FN. Por isso a tabela tem mais FP e mais FN que a figura.
+- **A conta fecha:** se a tabela e a figura viessem dos mesmos dados, a diferença de FP e a de FN seriam ambas 441 − 5 = 436 (os 5 são os pares a mais da tabela: 66.877 − 66.872). As diferenças observadas são 8.026 − 7.591 = 435 e 196.386 − 195.957 = 429, ou seja, 1 e 7 a menos. É exatamente quanto os totais da tabela ficam abaixo dos da figura (74.903 × 74.904 em O; 263.263 × 263.270 em N). Conclusão: além da regra de pareamento, a tabela e a figura foram calculadas sobre versões dos dados ligeiramente diferentes.
+- **Relação com A-02:** o total de N da Figura 7 (263.270) é igual à soma dos rótulos da Figura 3 ([VALORES_DO_ARTIGO.md](VALORES_DO_ARTIGO.md)), e não aos 263.279 impressos no centro dela. Como duas figuras dão o mesmo valor, o 263.279 é provavelmente erro de digitação do artigo.
+- **Tratamento:** o script da Seção IV calcula as duas versões (`match_annotations` em `scripts/common.py`, com `class_aware=True` para a Tabela 2 e `class_aware=False` para a Figura 7) e compara cada uma com a sua referência. Comparar com a referência errada faria parecer que a replicação falhou. Mesmo com a regra certa, devem sobrar pequenas diferenças, porque os arquivos publicados não são a versão usada no artigo (A-02).
+
+## A-10. A precisão das Tabelas 4 e 7 conta todas as detecções com confiança ≥ 0,05; não é a precisão do Ultralytics
+
+- **Contexto:** na Seção VI, os autores treinam detectores e relatam precisão (de tudo o que o modelo detectou, a fração que estava certa) e recall (dos objetos do gabarito, a fração que o modelo encontrou). O detector produz muitas caixas, cada uma com uma confiança de 0 a 1, e a precisão depende de quais caixas entram na conta:
+  - com um corte baixo, como confiança ≥ 0,05, entra quase tudo: a precisão fica baixa e o recall alto;
+  - o Ultralytics relata P e R no corte que maximiza o F1 (`ultralytics/utils/metrics.py`, linha 886), onde a precisão é bem mais alta.
+
+  O artigo dá, para o YOLOv11 em O→O, P = 0,559 e R = 0,898. Comparar esses valores com a precisão impressa pelo Ultralytics não faria sentido.
+- **O que o artigo diz:** a precisão é a fração de detecções corretas entre todas as predições (Seção VI-B), e a precisão da Tabela 4 foi avaliada com confiança 0,05 (Seção VII). Na Tabela 7 (Seção VI-C), os falsos positivos do modelo contra O que casam com uma caixa de N (IoU ≥ 0,5) "viram" verdadeiros positivos, num teste chamado O\*. A taxa de virada é a fração dos falsos positivos que viraram, e cada detecção virada acrescenta uma caixa ao gabarito de O\*.
+- **Verificação (05/11/2026):** se P = corretas ÷ detecções, a taxa de virada permite prever a precisão em O\*: P\* = P + taxa × (1 − P). Exemplo no YOLOv11, com 1.000 detecções: 559 corretas e 441 erradas; 38,1% das erradas viram corretas (≈ 168); P\* = (559 + 168) / 1.000 = 0,727, e o artigo dá 0,725. Nos 4 detectores:
+
+| Detector | P (O→O) | Taxa de virada | P\* previsto | P\* do artigo |
+|---|---:|---:|---:|---:|
+| Faster R-CNN | 0,306 | 20,1% | 0,445 | 0,444 |
+| RetinaNet | 0,087 | 7,5% | 0,155 | 0,153 |
+| YOLOv11 | 0,559 | 38,1% | 0,727 | 0,725 |
+| DynYOLO | 0,114 | 11,0% | 0,211 | 0,191 |
+
+- **Recall do YOLOv11:** a conta também fecha. Como cada virada acrescenta uma caixa ao gabarito, R\* = (R + f) / (1 + f), com f = taxa × (1 − P) × R / P = 0,270. Isso dá R\* = 0,920, e o artigo dá 0,918.
+- **Ressalva:** as tabelas trazem precisão e recall "médios" (média por classe), e a fórmula só é exata para contagens globais. Desvios pequenos são esperados; o do DynYOLO (0,02) é maior e não foi explicado. O YOLOv11, alvo da replicação, bate em precisão e em recall.
+- **Consequência:** não usar P e R impressos pelo Ultralytics. Calcular com contagens a IoU 0,5 sobre todas as detecções com confiança ≥ 0,05.
 - **Tratamento:** D-14.
 
 ## A-11. O limiar de UIQM do artigo (≤ 0,095) parece estar em outra escala
 
-- **Evidência:** a Seção VI-D diz que os 30% piores têm UIQM ≤ 0,095 e somam 1.260 imagens (= 30% de 4.200). Na formulação original (Panetta et al., 2016), os valores costumam ficar na casa das unidades, o que sugere outra normalização ou implementação.
+- **Contexto:** a Tabela 9 avalia os detectores nas imagens de teste de pior qualidade (turvas, escuras, com pouco contraste). Os autores medem a qualidade de cada imagem com o UIQM (Panetta, Gao e Agaian, IEEE J. Ocean. Eng., v. 41, n. 3, 2016; referência [38] do artigo), uma nota para imagens subaquáticas que combina cor, nitidez e contraste; quanto maior, melhor. Separam as 30% piores (1.260 das 4.200 imagens de teste) e calculam o mAP de objetos pequenos só nelas. Para replicar, é preciso selecionar as mesmas imagens.
+- **Evidência:** a Seção VI-D diz que o corte corresponde ao percentil 30 da distribuição de UIQM e vale 0,095. Na formulação original, UIQM = 0,0282·UICM + 0,2953·UISM + 3,5753·UIConM, e os valores costumam ficar entre 1 e 5 em imagens subaquáticas com pixels de 0 a 255. Um corte de 0,095 sugere outra escala ou outra implementação (por exemplo, pixels de 0 a 1). Os coeficientes e a faixa típica vêm do conhecimento geral da literatura e ainda precisam ser conferidos no artigo de Panetta et al.
+- **Por que importa:** com o UIQM padrão e o corte fixo de 0,095, o subconjunto poderia ficar quase vazio.
+- **Tratamento:** selecionar as 30% piores pelo percentil (D-20), que é o critério do próprio artigo, sem usar o valor 0,095.
+- **Ressalva:** o percentil só é imune à escala se a nota inteira mudar por um fator constante. O UIQM soma três componentes, e uma mudança na escala dos pixels afeta cada um de forma diferente. Nesse caso, a ordem das imagens muda, e as 30% piores podem não ser as mesmas dos autores.
+- **Como verificar:** segundo o artigo, as 1.260 imagens têm 7.182 caixas em O e 14.702 em N. Se a nossa seleção der números próximos, ela é praticamente a mesma.
 - **Status:** a verificar quando o UIQM for implementado.
-- **Tratamento:** selecionar pelo percentil 30 (D-20), que não depende da escala.
 
 ## A-12. O YOLO.zip dos autores foi gerado com recorte e contém 21 linhas inválidas
 
