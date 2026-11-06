@@ -34,7 +34,8 @@ CLASSES = [
 ]  # category_id = posição + 1, igual nos dois JSONs
 
 MAX_BOXES = 100  # Seção V-B: saem do teste as imagens com MAIS de 100 caixas (D-06)
-SIZE_REF = (800, 600)  # Tabelas 1 e 8: tamanhos medidos com as imagens em 800×600 (D-15)
+SIZE_REF = (800, 600)  # legendas das Tabelas 1 e 8: "All images are resized to 800 × 600" (D-15)
+SIZE_ANNOT = (1920, 1080)  # resolução da reanotação (Seção III-A); é a que reproduz a Tabela 1 (A-13)
 SMALL, MEDIUM = 32**2, 96**2  # limites de área do COCO: pequeno < 32², médio < 96², grande >= 96²
 
 

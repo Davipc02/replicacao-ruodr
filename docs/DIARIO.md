@@ -219,7 +219,78 @@ Arquivo criado: `scripts/prepare_data.py`.
 - **Conferência com o carregador do próprio Ultralytics:** 0 imagens corrompidas nas quatro partições. O Ultralytics remove sozinho 1 rótulo duplicado no treino de N (A-07).
 - **Espaço:** as duas árvores somam 114 MB, só de rótulos. O disco ficou com 77 GB livres.
 
+## 2026-11-06
+
+### 1. Ajustes do residente nos documentos
+O residente ampliou os achados A-09, A-10 e A-11 e a D-20: acrescentou contexto, verificações e ressalvas. Essas edições foram commitadas separadamente (`f36ca43`). O push de 05/11 foi conferido: o GitHub estava em `6ce1ffb`.
+
+### 2. Decisões aprovadas
+O residente aprovou a D-15 (tamanhos em 800×600, reescalando as caixas) e as novas D-26 (pareamento guloso por IoU decrescente, com o húngaro como teste de sensibilidade) e D-27 (pareamento só entre caixas da mesma classe na Tabela 2 e no subconjunto pareado; entre caixas de qualquer classe na Figura 7). A D-15 foi revista em seguida (entrada 4).
+
+### 3. Replicação da Seção IV
+**Por quê:** reproduzir, só com os JSONs e sem treinar modelo, a análise estatística do artigo: Tabelas 1 a 3 e Figuras 3 a 9.
+
+Arquivo criado: `scripts/secao4.py`. Os gráficos seguem a paleta validada da skill de visualização: azul para O, laranja para N.
+```bash
+# [assistente]
+.venv/bin/python scripts/secao4.py      # cerca de 6 s
+```
+**Saída** (`results/secao4/`):
+- `secao4.md`: tabela "reportado × replicado";
+- `secao4.json`;
+- `confusao_fig7.csv`;
+- `subconjunto_pareado.json`: IDs das 2.976 imagens, usados depois na Tabela 5;
+- `figuras/`: Figuras 4 a 9.
+
+**Observação de método:** os IDs de imagem se repetem entre treino e teste (os dois começam em 1). O script trata cada partição separadamente.
+
+### 4. A escala da Tabela 1 (achado A-13)
+**O que aconteceu:** na primeira execução, com as caixas em 800×600 (D-15, como diz a legenda do artigo), a Tabela 1 não bateu. Saíram 6.844 objetos pequenos no RUOD, contra 522 no artigo. Todo o resto bateu com diferenças de até cerca de 1%.
+
+**Investigação (assistente):** testar a contagem por tamanho em várias escalas.
+```bash
+# trecho executado a partir de scripts/, com o ambiente do projeto
+# escalas testadas: 800×600 sem e com a proporção mantida, resolução original (w·h e campo area),
+# 1920×1080 sem manter a proporção; e, em 1920×1080, com e sem descarte de área zero
+```
+**Resultado:**
+- Só a escala de **1920×1080**, a resolução da reanotação (Seção III-A), reproduz o artigo.
+- Com as caixas recortadas na borda e **sem as de área zero**, o RUOD dá exatamente 522, 15.757, 58.624 e total de 74.903, os quatro números do artigo.
+- A única caixa de área zero no RUOD é a da imagem com EXIF (A-05), o que explica também o total de 74.903 do texto (A-02).
+- A Figura 6 replicada nessa escala acompanha a do artigo.
+
+**Mudanças:**
+- `scripts/common.py` ganhou `SIZE_ANNOT = (1920, 1080)`.
+- `secao4.py` calcula a Tabela 1 nas variantes (1920×1080 sem e com área zero, e 800×600), usa 1920×1080 nas figuras e confere as afirmações aproximadas do texto pelo critério de cada frase ("confere?"), não por diferença percentual.
+
+**Registro:**
+- novo achado **A-13**;
+- A-02 e A-09 atualizados;
+- **D-15 revista:**
+  - Seção IV em 1920×1080: adotada, porque é a regra que reproduz o artigo;
+  - Tabelas 8 e 9 calculadas em três escalas, com 1920×1080 como principal: **proposta, aguardando aprovação do residente**.
+
+### 5. Resultado da Seção IV (resumo)
+**Bate exatamente:**
+- Tabela 1 do RUOD (522, 15.757, 58.624, 74.903);
+- caixas por classe do RUOD (Figura 3).
+
+**Bate com diferença de até 0,3%:**
+- totais e classes do RUOD-R;
+- Tabela 1 do RUOD-R;
+- Tabela 2: 66.942 pares contra 66.877, FP 7.962 contra 8.026, FN 196.619 contra 196.386; IoU médio e mediano de 0,828 e 0,847, contra 0,83 e 0,85.
+
+**Matriz de confusão (Figura 7):** praticamente idêntica, classe por classe. Fora da diagonal saem 430, contra 441.
+
+**Subconjunto pareado (Tabela 3):** 2.976 imagens, contra 2.998 (−0,7%), sendo 1.164 de teste, contra 1.187. As instâncias e os IoUs médios por classe batem com a Tabela 3, em geral até a segunda casa decimal.
+
+**Afirmações aproximadas do texto:** todas conferem: aumentos de 141×, 5,5×, 1,8× e 3,5×; peixes de 17,5% para 41,4%; corais de 11,9% para 18,5%; mais da metade das imagens de O com até 4 caixas; 13% das imagens de N com 31 ou mais; TP até 28%; FP de cerca de 11%; a curva da Figura 6. A exceção é a mediana da Figura 6 acima de 10⁵, que dá 0,949 contra "acima de 0,95": aproximadamente.
+
+**Sensibilidade (D-26):** o pareamento húngaro dá praticamente o mesmo resultado (66.944 pares; 2.977 imagens pareadas).
+
+**Diferenças que restam:** atribuídas à versão das anotações publicadas (A-02): o RUOD-R tem cerca de 277 caixas a mais que o texto do artigo, mesmo com a regra da Tabela 1.
+
 ### Próximos passos
-1. `scripts/secao4.py`: replicar a Seção IV e gerar a tabela "reportado × replicado".
+1. Aprovação do residente para a D-15 nas Tabelas 8 e 9.
 2. Scripts de avaliação (4 cenários, subconjunto pareado, O\*, tamanhos, UIQM) e teste rápido na GPU local.
 3. Configuração e README dos 2 treinos do YOLO11x.

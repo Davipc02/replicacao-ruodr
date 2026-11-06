@@ -18,6 +18,7 @@ Notação: **O** = anotações originais do RUOD; **N** = anotações novas do R
 - **Tamanho da diferença:** 298 em 263 mil, ou 0,11%. É pequena demais para mudar qualquer conclusão, mas impede que a Seção IV seja reproduzida "ao número exato".
 - **Hipóteses (não verificáveis por nós):** (1) os autores corrigiram anotações depois de calcular as estatísticas do artigo, e o repositório tem a versão final; (2) as estatísticas foram calculadas depois de alguma limpeza não descrita. A hipótese (2) é pouco provável: só há 16 caixas degeneradas e 1 duplicata (A-07), muito menos que 298.
 - **Verificação:** contagem de `annotations` nos JSONs (versão do repositório no commit `988939f`, de 19/04/2026).
+- **A diferença de 1 caixa no RUOD está explicada (06/11/2026):** o texto (74.903) não conta a caixa da imagem com EXIF (A-05), que fica fora da imagem e é descartada quando os autores recortam as caixas e tiram as de área zero. Essa mesma regra reproduz exatamente a Tabela 1 do RUOD (A-13). No RUOD-R, a mesma regra tira 21 caixas (263.540), e ainda sobram 277 a mais que o texto.
 - **Por classe (05/11/2026):** no RUOD original, os arquivos batem com a Figura 3 em todas as classes. No RUOD-R, as caixas a mais estão espalhadas por 9 das 10 classes: corals +138, fish +42, holothurian +32, diver +24, starfish +19, echinus +13, scallop +13, cuttlefish +9, jellyfish +1, turtle 0. Isso reforça a hipótese (1), uma revisão geral posterior. Fonte: `results/verificacao/verificacao_dados.md`, seção 3.
 - **Tratamento:** usar os arquivos publicados, a única versão disponível (D-01). A tabela "reportado × replicado" da Seção IV mostra as duas referências do artigo e explica a diferença. Opcional: perguntar aos autores (autor de correspondência no artigo) qual versão foi usada.
 
@@ -79,6 +80,11 @@ Notação: **O** = anotações originais do RUOD; **N** = anotações novas do R
 - **A conta fecha:** se a tabela e a figura viessem dos mesmos dados, a diferença de FP e a de FN seriam ambas 441 − 5 = 436 (os 5 são os pares a mais da tabela: 66.877 − 66.872). As diferenças observadas são 8.026 − 7.591 = 435 e 196.386 − 195.957 = 429, ou seja, 1 e 7 a menos. É exatamente quanto os totais da tabela ficam abaixo dos da figura (74.903 × 74.904 em O; 263.263 × 263.270 em N). Conclusão: além da regra de pareamento, a tabela e a figura foram calculadas sobre versões dos dados ligeiramente diferentes.
 - **Relação com A-02:** o total de N da Figura 7 (263.270) é igual à soma dos rótulos da Figura 3 ([VALORES_DO_ARTIGO.md](VALORES_DO_ARTIGO.md)), e não aos 263.279 impressos no centro dela. Como duas figuras dão o mesmo valor, o 263.279 é provavelmente erro de digitação do artigo.
 - **Tratamento:** o script da Seção IV calcula as duas versões (`match_annotations` em `scripts/common.py`, com `class_aware=True` para a Tabela 2 e `class_aware=False` para a Figura 7) e compara cada uma com a sua referência. Comparar com a referência errada faria parecer que a replicação falhou. Mesmo com a regra certa, devem sobrar pequenas diferenças, porque os arquivos publicados não são a versão usada no artigo (A-02).
+- **Confirmação pela replicação (06/11/2026, `scripts/secao4.py`):**
+  - A interpretação se confirma. Com os arquivos publicados, a Tabela 2 replicada tem 66.942 pares, e a diagonal da Figura 7 replicada, 66.937: a mesma diferença de 5 do artigo, que portanto vem da própria regra de pareamento.
+  - Fora da diagonal saem 430 (artigo: 441). Nos nossos dados, a diferença de FP entre tabela e figura é 7.962 − 7.537 = 425 = 430 − 5, como a conta prevê quando os dados são os mesmos.
+  - A diferença de 1 caixa em O do artigo é a da imagem com EXIF: a Tabela 2 do artigo soma 74.903, sem essa caixa (A-02, A-13), e a Figura 7 soma 74.904, com ela.
+  - O script aplica a regra diretamente (`iou_xywh` + `match`, com a matriz de IoU zerada entre classes diferentes), o que equivale a `match_annotations` (D-26, D-27).
 
 ## A-10. A precisão das Tabelas 4 e 7 conta todas as detecções com confiança ≥ 0,05; não é a precisão do Ultralytics
 
@@ -120,3 +126,23 @@ Notação: **O** = anotações originais do RUOD; **N** = anotações novas do R
   - Essas 21 caixas aparecem no zip como linhas com largura ou altura ≤ 0. Com o zip, o Ultralytics descartaria 3 imagens de treino (`007911`, `004657`, `010156`) e 1 de teste (`006606`).
 - **Por que importa:** se os autores treinaram com o zip, essas 3 imagens ficaram fora do treino N deles. É um efeito pequeno (3 de 9.800), mas é outra diferença possível entre o nosso treino e o deles.
 - **Tratamento:** D-07 (descartar as caixas inválidas, sem perder imagens).
+
+## A-13. A Tabela 1 foi calculada em 1920×1080, não em 800×600 como diz a legenda
+
+- **Contexto:** a Tabela 1 conta as caixas pequenas (< 32²), médias e grandes (≥ 96²) de cada anotação. Esses limites são em pixels, então a contagem depende da escala da imagem. A legenda diz "All images are resized to 800 × 600". A Tabela 8 (mAP dos detectores por tamanho) tem a mesma legenda.
+- **Evidência (06/11/2026, `scripts/secao4.py`):**
+
+| Escala das caixas (RUOD) | Pequenos | Médios | Grandes | Total |
+|---|---:|---:|---:|---:|
+| Artigo | 522 | 15.757 | 58.624 | 74.903 |
+| 1920×1080, recortadas, sem as de área zero | **522** | **15.757** | **58.624** | **74.903** |
+| 1920×1080, recortadas, com as de área zero | 523 | 15.757 | 58.624 | 74.904 |
+| 800×600, recortadas (o que a legenda diz) | 6.844 | 34.631 | 33.429 | 74.904 |
+| Resolução original | 4.212 | 25.128 | 45.564 | 74.904 |
+
+  No RUOD-R, a regra de 1920×1080 dá 73.546, 86.763 e 103.231 (artigo: 73.601, 86.632 e 103.030), com diferenças de até 0,2%, compatíveis com A-02. Em 800×600, os pequenos do RUOD-R seriam 131.193, quase o dobro do artigo.
+- **Interpretação:** 1920×1080 é a resolução para a qual todas as imagens foram redimensionadas antes da reanotação (Seção III-A). A regra "recortar na borda e tirar as caixas de área zero" corresponde a `anno_utils.coco.resize` dos autores com `clamp=True` e `drop_tiny` > 0. A única caixa de área zero no RUOD é a da imagem com EXIF (A-05), o que explica o total de 74.903 do texto (A-02). A legenda de 800×600 está, muito provavelmente, errada.
+- **Consequências:**
+  - A Figura 5 (eixo até cerca de 10⁶) e a Figura 6 (marcas de pequeno, médio e grande em 10³ e 10⁴) também são compatíveis com 1920×1080, e as versões replicadas nessa escala acompanham as do artigo.
+  - A Tabela 8 tem a mesma legenda, então o mais provável é que também tenha sido calculada em 1920×1080, mas isso só poderá ser conferido depois do treino. As Tabelas 8 e 9 serão calculadas em 1920×1080, 800×600 e na resolução original (D-15, revisão proposta).
+- **Tratamento:** D-15 (revisada).
