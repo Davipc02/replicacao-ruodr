@@ -1,14 +1,14 @@
 """Replica a Seção IV do artigo (análise estatística das anotações, sem modelo).
 
 Compara as anotações originais (O) com as do RUOD-R (N) nas 14.000 imagens (treino + teste):
-  Tabela 1  contagem por tamanho. A legenda do artigo diz 800×600, mas os números dele só saem com as
-            caixas reescaladas para 1920×1080, a resolução da reanotação (A-13). As duas escalas são
-            calculadas; a de 1920×1080 é a usada nas figuras e no resumo.
+  Tabela 1  contagem por tamanho. O texto e a legenda do artigo dizem 800×600, mas os números da tabela
+            só saem com as caixas reescaladas para 1920×1080 (a resolução da reanotação), recortadas e
+            sem as de área zero (A-13). As duas escalas são calculadas; a de 1920×1080 vai para o resumo.
   Figura 3  caixas por classe
   Figura 4  caixas por imagem
-  Figura 5  distribuição das áreas (1920×1080)
+  Figura 5  distribuição das áreas em 800×600, como no artigo (A-13), com as mesmas 29 faixas dele
   Tabela 2  pareamento O × N a IoU >= 0,5, só entre caixas da mesma classe (D-26, D-27)
-  Figura 6  IoU dos pares em função da área da caixa nova
+  Figura 6  IoU dos pares em função da área da caixa nova, em 1920×1080, como no artigo (A-13)
   Figura 7  matriz de confusão, com pareamento entre caixas de qualquer classe (D-27, A-09)
   Figs. 8-9 pares (TP) e caixas só em O (FP) em função do limiar de IoU
   Tabela 3  subconjunto pareado: imagens com o mesmo número de caixas e correspondência um-para-um
@@ -114,6 +114,7 @@ def main() -> None:
             areas[d].append(a["area"])
             per_class[d][a["category_id"]] += 1
     total = {d: len(areas[d]) for d in DOMAINS}
+    areas8 = {d: [a["area"] for s in SPLITS for a in S8[d, s]["annotations"]] for d in DOMAINS}  # Figura 5
 
     def size_table(scaled, drop_zero):
         """drop_zero: descarta caixas com área zero depois do recorte, como faz a opção drop_tiny de
@@ -245,7 +246,8 @@ def main() -> None:
             m = (arr >= lo) & (arr < hi)
             R["figura6_decadas"][key][esc] = {"n": int(m.sum()),
                                               "mediana": float(np.median(tp_ious[m])) if m.any() else None}
-    R["figura5_quantis_area"] = {d: {q: float(np.percentile(areas[d], q)) for q in (1, 10, 50, 90)} for d in DOMAINS}
+    R["figura5_quantis_area_800x600"] = {d: {q: float(np.percentile(areas8[d], q)) for q in (1, 10, 50, 90)}
+                                         for d in DOMAINS}
 
     # ------------------------------------------------------------------ gravação dos dados
     OUT.mkdir(parents=True, exist_ok=True)
@@ -259,7 +261,7 @@ def main() -> None:
             f.write(name + "," + ",".join(map(str, conf[r])) + f",{fn_agn[r]}\n")
         f.write("FP," + ",".join(map(str, fp_agn)) + ",\n")
 
-    figures(R, bpi, areas, tp_ious, tp_area_new, conf, fn_agn, fp_agn, total)
+    figures(R, bpi, areas8, tp_ious, tp_area_new, conf, fn_agn, fp_agn, total)
     report(R, total)
 
 
@@ -283,17 +285,21 @@ def figures(R, bpi, areas, tp_ious, tp_area_new, conf, fn_agn, fp_agn, total):
     ax.set_title("Caixas por imagem (replicação da Figura 4)", color=INK, fontsize=11, loc="left")
     save(fig, "fig4_caixas_por_imagem.png")
 
-    # Figura 5: distribuição das áreas (800×600, escala log)
+    # Figura 5: áreas com as imagens em 800×600 (como no artigo, A-13), nas mesmas 29 faixas logarítmicas
+    # do artigo, de 10 px até 480.000 px (a área de uma imagem inteira de 800×600)
     fig, ax = new_fig()
-    bins = 10 ** np.linspace(0, 6.4, 65)
-    for d, c, lab in [("O", C_O, "RUOD (O)"), ("N", C_N, "RUOD-R (N)")]:
-        h, _ = np.histogram(np.clip(areas[d], 1, None), bins=bins)
-        ax.stairs(h, bins, color=c, linewidth=2, label=lab, zorder=2)
+    top = np.log10(SIZE_REF[0] * SIZE_REF[1])
+    w = (top - 1) / 29
+    bins = 10 ** np.arange(1, top + w / 2, w)
+    for d, c, lab in [("N", C_N, "RUOD-R (N)"), ("O", C_O, "RUOD (O)")]:
+        h, _ = np.histogram(areas[d], bins=bins)
+        ax.bar(bins[:-1], h, width=np.diff(bins), align="edge", color=c, label=lab, zorder=2,
+               edgecolor=SURF, linewidth=0.6)
     ax.set_xscale("log")
     for v, t in [(SMALL, "32²"), (MEDIUM, "96²")]:
-        ax.axvline(v, color=INK2, linewidth=0.8, linestyle=":")
+        ax.axvline(v, color=INK2, linewidth=0.8, linestyle=":", zorder=3)
         ax.text(v, ax.get_ylim()[1] * 0.97, f" {t}", color=INK2, fontsize=8, va="top")
-    ax.set_xlabel("Área da caixa (pixels, imagens em 1920×1080)", color=INK)
+    ax.set_xlabel("Área da caixa (pixels, imagens em 800×600)", color=INK)
     ax.set_ylabel("Número de caixas", color=INK)
     ax.legend(frameon=False, fontsize=9, labelcolor=INK)
     ax.set_title("Distribuição das áreas (replicação da Figura 5)", color=INK, fontsize=11, loc="left")
@@ -463,7 +469,8 @@ def report(R, total):
     ]
     md += ["### Afirmações aproximadas do texto", "",
            "Valores que o artigo dá de forma aproximada são conferidos pelo critério da própria frase, não por "
-           "diferença percentual. Áreas em 1920×1080. As medianas da Figura 6 por faixa de área estão na seção "
+           "diferença percentual. Os aumentos vêm da Tabela 1 e as medianas, da Figura 6, as duas em 1920×1080, "
+           "a escala que o artigo usou nelas (A-13). As medianas da Figura 6 por faixa de área estão na seção "
            "da Figura 6; a curva replicada acompanha a do artigo (cerca de 0,7 em 10³, 0,8 em 10⁴, 0,9 em 10⁵ e "
            "0,97 em 10⁶).", ""]
     md.append(md_table(["Afirmação do artigo", "Replicado", "Confere?"], q))
@@ -471,11 +478,12 @@ def report(R, total):
 
     T8, TZ = R["tabela1_800x600"], R["tabela1_1920x1080_com_area_zero"]
     md += ["## Tabela 1: caixas por tamanho (achado A-13)", "",
-           "A legenda do artigo diz que as imagens foram redimensionadas para 800×600, mas os números do artigo só "
-           "são reproduzidos com as caixas na escala de 1920×1080, a resolução usada na reanotação (Seção III-A), "
-           "recortadas na borda e sem as caixas que ficam com área zero (opção `drop_tiny` de "
-           "`anno_utils.coco.resize` dos autores). No RUOD, essa regra reproduz os quatro números do artigo, "
-           "inclusive o total de 74.903: a caixa descartada é a da imagem com EXIF (A-05), que fica fora da imagem.", ""]
+           "O texto e a legenda do artigo dizem que as imagens foram redimensionadas para 800×600, e a Figura 5 do "
+           "artigo foi de fato feita em 800×600. Mas os números da Tabela 1 só são reproduzidos com as caixas na escala "
+           "de 1920×1080, a resolução usada na reanotação (Seção III-A), recortadas na borda e sem as caixas que ficam "
+           "com área zero (opção `drop_tiny` de `anno_utils.coco.resize` dos autores). No RUOD, essa regra reproduz os "
+           "quatro números do artigo, inclusive o total de 74.903: a caixa descartada é a da imagem com EXIF (A-05), "
+           "que fica fora da imagem. Evidências em `verificacao_a13.md`.", ""]
 
     def t1(lab, t):
         return [lab, t["small"], t["medium"], t["large"], t["total"]]
@@ -499,7 +507,11 @@ def report(R, total):
     md.append(md_table(["Domínio", "Sem caixa", "Até 4 caixas", "31 ou mais", "Máximo", "Média"],
                        [[d, cpi[d]["sem_caixa"], f"{br(pct(cpi[d]['ate_4'], n_imgs), 1)}%",
                          f"{br(pct(cpi[d]['31_ou_mais'], n_imgs), 1)}%", cpi[d]["max"], cpi[d]["media"]] for d in DOMAINS], nd=1))
-    md += ["", "![Figura 4](figuras/fig4_caixas_por_imagem.png)", "", "![Figura 5](figuras/fig5_areas.png)", ""]
+    md += ["", "![Figura 4](figuras/fig4_caixas_por_imagem.png)", "",
+           "## Figura 5: distribuição das áreas (800×600, como no artigo)", "",
+           "Mesmas 29 faixas do artigo, de 10 px a 480.000 px (a área de uma imagem inteira de 800×600). A comparação "
+           "barra a barra com a figura do artigo está em `verificacao_a13.md`.", "",
+           "![Figura 5](figuras/fig5_areas.png)", ""]
 
     md += ["## Tabela 2: pareamento global a IoU ≥ 0,5 (mesma classe)", ""]
     H = R["tabela2_hungaro"]
@@ -518,7 +530,8 @@ def report(R, total):
                        [[k.replace("e+0", "×10^"), v["1920x1080"]["n"], v["1920x1080"]["mediana"] or 0.0,
                          v["800x600"]["n"], v["800x600"]["mediana"] or 0.0] for k, v in R["figura6_decadas"].items()]))
     md += ["", "Texto do artigo: mediana de cerca de 0,65 entre 10² e 10³; acima de 0,80 entre 10³ e 10⁴; acima de 0,95 "
-               "para áreas acima de 10⁵.", "", "![Figura 6](figuras/fig6_iou_por_area.png)", ""]
+               "para áreas acima de 10⁵. A figura do artigo está em 1920×1080 (o eixo vai até cerca de 2×10⁶, "
+               "impossível em 800×600; A-13), e a replicada também.", "", "![Figura 6](figuras/fig6_iou_por_area.png)", ""]
 
     md += ["## Figura 7: matriz de confusão (qualquer classe)", ""]
     md.append(md_table(["Classe", "Diagonal artigo", "Diagonal replicada", "FN artigo", "FN replicado", "FP artigo",

@@ -1,6 +1,6 @@
 # Seção IV replicada: reportado × replicado
 
-Gerado em 2026-11-06T14:41:21 por `scripts/secao4.py`. Pareamento: guloso por IoU decrescente, IoU >= 0,5 (D-26).
+Gerado em 2026-11-07T13:48:59 por `scripts/secao4.py`. Pareamento: guloso por IoU decrescente, IoU >= 0,5 (D-26).
 Arquivos de anotação: ver `results/verificacao/`. As diferenças de contagem herdam o achado A-02 (os arquivos publicados têm 298 caixas de N a mais do que o texto do artigo).
 
 ## Resumo
@@ -40,7 +40,7 @@ As linhas da Tabela 1 usam as caixas reescaladas para 1920×1080, recortadas na 
 
 ### Afirmações aproximadas do texto
 
-Valores que o artigo dá de forma aproximada são conferidos pelo critério da própria frase, não por diferença percentual. Áreas em 1920×1080. As medianas da Figura 6 por faixa de área estão na seção da Figura 6; a curva replicada acompanha a do artigo (cerca de 0,7 em 10³, 0,8 em 10⁴, 0,9 em 10⁵ e 0,97 em 10⁶).
+Valores que o artigo dá de forma aproximada são conferidos pelo critério da própria frase, não por diferença percentual. Os aumentos vêm da Tabela 1 e as medianas, da Figura 6, as duas em 1920×1080, a escala que o artigo usou nelas (A-13). As medianas da Figura 6 por faixa de área estão na seção da Figura 6; a curva replicada acompanha a do artigo (cerca de 0,7 em 10³, 0,8 em 10⁴, 0,9 em 10⁵ e 0,97 em 10⁶).
 
 | Afirmação do artigo | Replicado | Confere? |
 |---|---|---|
@@ -60,7 +60,7 @@ Valores que o artigo dá de forma aproximada são conferidos pelo critério da p
 
 ## Tabela 1: caixas por tamanho (achado A-13)
 
-A legenda do artigo diz que as imagens foram redimensionadas para 800×600, mas os números do artigo só são reproduzidos com as caixas na escala de 1920×1080, a resolução usada na reanotação (Seção III-A), recortadas na borda e sem as caixas que ficam com área zero (opção `drop_tiny` de `anno_utils.coco.resize` dos autores). No RUOD, essa regra reproduz os quatro números do artigo, inclusive o total de 74.903: a caixa descartada é a da imagem com EXIF (A-05), que fica fora da imagem.
+O texto e a legenda do artigo dizem que as imagens foram redimensionadas para 800×600, e a Figura 5 do artigo foi de fato feita em 800×600. Mas os números da Tabela 1 só são reproduzidos com as caixas na escala de 1920×1080, a resolução usada na reanotação (Seção III-A), recortadas na borda e sem as caixas que ficam com área zero (opção `drop_tiny` de `anno_utils.coco.resize` dos autores). No RUOD, essa regra reproduz os quatro números do artigo, inclusive o total de 74.903: a caixa descartada é a da imagem com EXIF (A-05), que fica fora da imagem. Evidências em `verificacao_a13.md`.
 
 | Anotações | Pequenos | Médios | Grandes | Total |
 |---|---|---|---|---|
@@ -97,6 +97,10 @@ A legenda do artigo diz que as imagens foram redimensionadas para 800×600, mas 
 
 ![Figura 4](figuras/fig4_caixas_por_imagem.png)
 
+## Figura 5: distribuição das áreas (800×600, como no artigo)
+
+Mesmas 29 faixas do artigo, de 10 px a 480.000 px (a área de uma imagem inteira de 800×600). A comparação barra a barra com a figura do artigo está em `verificacao_a13.md`.
+
 ![Figura 5](figuras/fig5_areas.png)
 
 ## Tabela 2: pareamento global a IoU ≥ 0,5 (mesma classe)
@@ -116,7 +120,7 @@ A legenda do artigo diz que as imagens foram redimensionadas para 800×600, mas 
 | 1×10^4-1×10^5 | 32.122 | 0,833 | 22.770 | 0,904 |
 | 1×10^5-1×10^6 | 17.299 | 0,949 | 7.551 | 0,975 |
 
-Texto do artigo: mediana de cerca de 0,65 entre 10² e 10³; acima de 0,80 entre 10³ e 10⁴; acima de 0,95 para áreas acima de 10⁵.
+Texto do artigo: mediana de cerca de 0,65 entre 10² e 10³; acima de 0,80 entre 10³ e 10⁴; acima de 0,95 para áreas acima de 10⁵. A figura do artigo está em 1920×1080 (o eixo vai até cerca de 2×10⁶, impossível em 800×600; A-13), e a replicada também.
 
 ![Figura 6](figuras/fig6_iou_por_area.png)
 

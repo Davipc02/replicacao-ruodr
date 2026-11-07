@@ -290,7 +290,43 @@ Arquivo criado: `scripts/secao4.py`. Os gráficos seguem a paleta validada da sk
 
 **Diferenças que restam:** atribuídas à versão das anotações publicadas (A-02): o RUOD-R tem cerca de 277 caixas a mais que o texto do artigo, mesmo com a regra da Tabela 1.
 
+### 6. Explicação ao residente e verificação do A-13
+O residente pediu uma explicação detalhada de toda a Seção IV e quis saber como ter certeza sobre o A-13. Ao preparar a resposta, o assistente fez três verificações adicionais, todas só de leitura:
+- **Kit dos autores:** o README (`gh api repos/Ali-Awad/Annotations-Toolkit/contents/README.md`) mostra o comando `anno coco-resize`, com `--to-size`, `--clamp` e `--drop-tiny`, o que permite refazer a Tabela 1 com o código deles. O fluxo do README também sugere que a reanotação foi exportada num referencial próprio e depois alinhada ao original (`coco-align --sync-size`).
+- **Faixa de escalas:** só imagens-alvo de 2.073.600 a 2.073.651 pixels reproduzem os três números do RUOD.
+- **Figuras 5 e 6 no PDF** (recorte com `pdftoppm -r 250 -f 7 -l 7 ...`):
+  - a Figura 5 termina em cerca de 4,8×10⁵ px, a área de uma imagem de 800×600;
+  - a Figura 6 vai até cerca de 2×10⁶ px, impossível em 800×600;
+  - barra a barra, a Figura 5 bate com a reconstrução em 800×600 (correlação de 1,000, erro médio de 87 caixas) e não com a de 1920×1080 (correlação de 0,62).
+
+**Conclusão:** o artigo mede os tamanhos em duas escalas. A Tabela 1 e a Figura 6 estão em 1920×1080; a Figura 5, em 800×600, como diz o texto. A versão de 06/11 do A-13 estava errada sobre a Figura 5, e a Figura 5 replicada tinha sido gerada em 1920×1080.
+
+Também foi descartada uma pista: testar se o campo `area` do RUOD-R, reescalado para 1920×1080, daria números inteiros. Deu 2% em todas as escalas testadas, ou seja, não diferencia nenhuma.
+
+## 2026-11-07
+
+### 1. Figura comparativa para explicar o A-13
+O residente não tinha entendido o que significa "a Figura 5 está em 800×600". O assistente explicou com um exemplo (a mesma tartaruga ocupando a imagem inteira tem 480.000 px em 800×600 e 2.073.600 px em 1920×1080, e a maior caixa possível é a imagem inteira). Também montou a figura `results/secao4/figuras/a13_figura5_escalas.png`, com a Figura 5 do artigo ao lado da reconstrução em 800×600 (igual) e em 1920×1080 (deslocada para a direita, com barras além do fim do eixo do artigo).
+
+### 2. Correções aprovadas pelo residente (os 5 pontos)
+1. **A-13 reescrito:** Tabela 1 e Figura 6 em 1920×1080, Figura 5 em 800×600; a contradição entre a Tabela 1 e a Figura 5; a correção anotada; como verificar.
+2. **`scripts/secao4.py`:** a Figura 5 passou a ser gerada em 800×600, nas mesmas 29 faixas do artigo (de 10 a 480.000 px), em barras; a Figura 6 continua em 1920×1080. Os textos do relatório foram ajustados.
+3. **Novo `scripts/verificar_a13.py`**, que reúne as três evidências de forma reproduzível: a Tabela 1 em seis escalas e na resolução original, com a faixa exata de escalas; a Figura 5 barra a barra; os eixos das Figuras 5 e 6 em relação à maior área possível. Gera `results/secao4/verificacao_a13.md` e `.json` e a figura `results/secao4/figuras/a13_figura5_escalas.png`, com o recorte do PDF, se disponível. As alturas das barras do artigo foram lidas a olho no PDF; isso está declarado no script.
+4. **D-15 revista e adotada:**
+   - Seção IV na escala de cada resultado do artigo;
+   - Tabelas 8 e 9 em **800×600 (principal)**, 1920×1080 e resolução original.
+
+   A proposta de 06/11, que punha 1920×1080 como principal, foi invertida.
+5. Este registro e o commit.
+
+```bash
+# [assistente]
+.venv/bin/python scripts/verificar_a13.py    # cerca de 15 s
+.venv/bin/python scripts/secao4.py           # regenera a Figura 5 em 800×600 e o relatório
+```
+
+**Verificação independente sugerida ao residente** (não executada pelo assistente, porque exige baixar o kit): clonar `https://github.com/Ali-Awad/Annotations-Toolkit` em `data/raw/Annotations-Toolkit` e rodar `resize_annotations(..., to_size=(1920, 1080), clamp=True, drop_tiny=1e-9)` com o `PYTHONPATH` apontando para o `src/` do kit. O resultado esperado para o RUOD é `[522, 15757, 58624]`.
+
 ### Próximos passos
-1. Aprovação do residente para a D-15 nas Tabelas 8 e 9.
-2. Scripts de avaliação (4 cenários, subconjunto pareado, O\*, tamanhos, UIQM) e teste rápido na GPU local.
-3. Configuração e README dos 2 treinos do YOLO11x.
+1. Scripts de avaliação (4 cenários, subconjunto pareado, O\*, tamanhos em três escalas, UIQM) e teste rápido na GPU local. Antes, levar ao residente as decisões pendentes dessa parte (D-12, D-13, D-14, D-19, D-23).
+2. Configuração e README dos 2 treinos do YOLO11x.

@@ -127,22 +127,34 @@ Notação: **O** = anotações originais do RUOD; **N** = anotações novas do R
 - **Por que importa:** se os autores treinaram com o zip, essas 3 imagens ficaram fora do treino N deles. É um efeito pequeno (3 de 9.800), mas é outra diferença possível entre o nosso treino e o deles.
 - **Tratamento:** D-07 (descartar as caixas inválidas, sem perder imagens).
 
-## A-13. A Tabela 1 foi calculada em 1920×1080, não em 800×600 como diz a legenda
+## A-13. O artigo mede o tamanho das caixas em duas escalas: Tabela 1 e Figura 6 em 1920×1080, Figura 5 em 800×600
 
-- **Contexto:** a Tabela 1 conta as caixas pequenas (< 32²), médias e grandes (≥ 96²) de cada anotação. Esses limites são em pixels, então a contagem depende da escala da imagem. A legenda diz "All images are resized to 800 × 600". A Tabela 8 (mAP dos detectores por tamanho) tem a mesma legenda.
-- **Evidência (06/11/2026, `scripts/secao4.py`):**
+- **Contexto:** a área de uma caixa em pixels depende do tamanho da imagem, e o RUOD tem imagens de mais de 3 mil resoluções (de 720×405 a 3840×2160). Para classificar as caixas em pequenas (< 32² = 1.024 px), médias e grandes (≥ 96² = 9.216 px) de forma comparável, o texto (Seção IV-C) e as legendas das Tabelas 1 e 8 dizem que as imagens foram redimensionadas para 800×600: cada caixa é reescalada como se a sua imagem tivesse 800×600. A Tabela 1 conta as caixas por tamanho, e a Figura 5 mostra a mesma distribuição em faixas mais finas.
+- **Evidência 1: Tabela 1 (06/11/2026).** Só a escala de 1920×1080 reproduz os números:
 
 | Escala das caixas (RUOD) | Pequenos | Médios | Grandes | Total |
 |---|---:|---:|---:|---:|
 | Artigo | 522 | 15.757 | 58.624 | 74.903 |
 | 1920×1080, recortadas, sem as de área zero | **522** | **15.757** | **58.624** | **74.903** |
 | 1920×1080, recortadas, com as de área zero | 523 | 15.757 | 58.624 | 74.904 |
-| 800×600, recortadas (o que a legenda diz) | 6.844 | 34.631 | 33.429 | 74.904 |
+| 800×600, recortadas (o que o texto diz) | 6.844 | 34.631 | 33.429 | 74.904 |
 | Resolução original | 4.212 | 25.128 | 45.564 | 74.904 |
 
-  No RUOD-R, a regra de 1920×1080 dá 73.546, 86.763 e 103.231 (artigo: 73.601, 86.632 e 103.030), com diferenças de até 0,2%, compatíveis com A-02. Em 800×600, os pequenos do RUOD-R seriam 131.193, quase o dobro do artigo.
-- **Interpretação:** 1920×1080 é a resolução para a qual todas as imagens foram redimensionadas antes da reanotação (Seção III-A). A regra "recortar na borda e tirar as caixas de área zero" corresponde a `anno_utils.coco.resize` dos autores com `clamp=True` e `drop_tiny` > 0. A única caixa de área zero no RUOD é a da imagem com EXIF (A-05), o que explica o total de 74.903 do texto (A-02). A legenda de 800×600 está, muito provavelmente, errada.
+  - A reescala não mantém a proporção, então só o número de pixels da imagem-alvo importa. Os três números do RUOD só saem exatamente para alvos de 2.073.600 a 2.073.651 pixels, uma janela de 0,0025% que começa em 1920 × 1080. Uma coincidência é praticamente impossível.
+  - No RUOD-R, a mesma regra dá 73.546, 86.763 e 103.231 (artigo: 73.601, 86.632 e 103.030), com diferenças de até 0,2%, compatíveis com A-02. Em 800×600, os pequenos do RUOD-R seriam 131.172, quase o dobro do artigo.
+- **Evidência 2: Figura 5 (07/11/2026).** Ela está em 800×600, como diz o texto:
+  - a última barra termina em cerca de 4,8×10⁵ px, que é a área de uma imagem inteira de 800×600;
+  - nas mesmas 29 faixas do artigo, o histograma do RUOD-R replicado em 800×600 tem correlação de 1,000 com as barras do artigo (lidas a olho no PDF) e erro médio de 87 caixas. Em 1920×1080, a correlação cai para 0,62, e cerca de 9 mil caixas ficariam além do fim do eixo do artigo.
+- **Evidência 3: Figura 6.** Ela está em 1920×1080: há pontos com área de cerca de 2×10⁶ px, o que é impossível numa imagem de 800×600 (no máximo 480.000 px).
+- **Contradição no artigo:** a Tabela 1 e a Figura 5 são a mesma análise, mas em 800×600 a Figura 5 mostra milhares de caixas do RUOD abaixo de 1.024 px (cerca de 6.800), e a Tabela 1 diz 522. A Figura 5 seguiu o método declarado; a Tabela 1 (e a Figura 6) foi calculada em 1920×1080, a resolução para a qual as imagens foram redimensionadas antes da reanotação (Seção III-A).
+- **Detalhe da regra:** "recortar na borda e tirar as caixas de área zero" corresponde a `anno_utils.coco.resize` dos autores com `clamp=True` e `drop_tiny` > 0. A única caixa de área zero no RUOD é a da imagem com EXIF (A-05), o que explica o total de 74.903 do texto (A-02).
+- **Correção (07/11/2026):** a versão de 06/11 deste achado dizia que a Figura 5 também era compatível com 1920×1080, e a Figura 5 replicada tinha sido gerada nessa escala. Estava errado: o eixo da Figura 5 termina em 4,8×10⁵. A Figura 5 replicada passou para 800×600.
+- **Como verificar:**
+  - `scripts/verificar_a13.py` gera `results/secao4/verificacao_a13.md`, com as três evidências, e a figura comparativa `results/secao4/figuras/a13_figura5_escalas.png` (recorte da Figura 5 do PDF ao lado da reconstrução nas duas escalas).
+  - Também dá para refazer a Tabela 1 com o código dos próprios autores (`anno_utils.coco.resize.resize_annotations` com `to_size=(1920, 1080)`, `clamp=True` e `drop_tiny=1e-9`), sem usar o código desta replicação.
+  - No PDF, basta ver onde terminam os eixos das Figuras 5 e 6.
+- **O que continua incerto:** por que a Tabela 1 foi calculada em outra escala, e qual escala a Tabela 8 (mesma legenda) usou. Só os autores podem responder.
 - **Consequências:**
-  - A Figura 5 (eixo até cerca de 10⁶) e a Figura 6 (marcas de pequeno, médio e grande em 10³ e 10⁴) também são compatíveis com 1920×1080, e as versões replicadas nessa escala acompanham as do artigo.
-  - A Tabela 8 tem a mesma legenda, então o mais provável é que também tenha sido calculada em 1920×1080, mas isso só poderá ser conferido depois do treino. As Tabelas 8 e 9 serão calculadas em 1920×1080, 800×600 e na resolução original (D-15, revisão proposta).
-- **Tratamento:** D-15 (revisada).
+  - A Seção IV replicada usa, em cada resultado, a escala do artigo: Tabela 1 e Figura 6 em 1920×1080, Figura 5 em 800×600. A Tabela 1 também é mostrada em 800×600.
+  - As Tabelas 8 e 9 serão calculadas em 800×600 (principal: o método declarado e o usado na Figura 5), em 1920×1080 e na resolução original (D-15).
+- **Tratamento:** D-15.
