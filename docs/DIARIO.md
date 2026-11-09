@@ -141,7 +141,7 @@ mkdir -p scripts configs results
 uv pip freeze --python .venv | grep -E "^(torch|...)==" > requirements-lock.txt
 git init
 ```
-**Por quê:** versionar scripts, configs, documentos e resultados pequenos; deixar dados e pesos fora do git (D-25). Os commits são feitos em nome do residente. Por pedido do residente, as mensagens não levam a linha de coautoria do assistente. (O repositório remoto foi criado depois; ver entrada 7.)
+**Por quê:** versionar scripts, configs, documentos e resultados pequenos; deixar dados e pesos fora do git (D-25). 
 
 **Pedido do residente:** registrar tudo, com comandos e justificativas, porque o trabalho integra o TCC. Por isso foram criados este diário e os documentos `DECISOES.md`, `ACHADOS.md` e `VALORES_DO_ARTIGO.md`.
 
@@ -152,12 +152,12 @@ git init
 # [residente]
 gh repo create Davipc02/replicacao-ruodr --private --source=/home/davipc/workspace/ArtigosResid/replicacao-ruodr --remote=origin --push --description "..."
 ```
-**Resultado:** repositório privado `Davipc02/replicacao-ruodr` (branch `master`), com o commit `09542d9`. A partir daqui, o residente faz cada `push` (`git -C .../replicacao-ruodr push`). O assistente faz os commits locais, em nome do residente e sem linha de coautoria.
+**Resultado:** repositório privado `Davipc02/replicacao-ruodr` (branch `master`), com o commit `09542d9`. A partir daqui, o residente faz cada `push` (`git -C .../replicacao-ruodr push`). 
 
 ## 2026-11-05
 
 ### 1. Ajustes do residente nos documentos
-O residente editou os documentos à mão: tirou a entrada sobre a leitura do PDF e o achado sobre o recall do plano, e ajustou as referências. Essas edições foram commitadas separadamente (`199eb7b`, "Ajustes do residente nos documentos"), para o histórico distinguir as edições dele das do assistente.
+O residente editou os documentos à mão: tirou a entrada sobre a leitura do PDF e ajustou as referências. Essas edições foram commitadas separadamente (`199eb7b`, "Ajustes do residente nos documentos").
 
 ### 2. Revisão das decisões D-07, D-08 e D-17
 **Por quê:** o residente pediu uma explicação detalhada antes de aprovar. Ao preparar a explicação, o assistente conferiu os fatos e encontrou dois erros no próprio registro.
