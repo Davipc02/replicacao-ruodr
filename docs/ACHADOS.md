@@ -117,6 +117,7 @@ Notação: **O** = anotações originais do RUOD; **N** = anotações novas do R
 - **Ressalva:** o percentil só é imune à escala se a nota inteira mudar por um fator constante. O UIQM soma três componentes, e uma mudança na escala dos pixels afeta cada um de forma diferente. Nesse caso, a ordem das imagens muda, e as 30% piores podem não ser as mesmas dos autores.
 - **Como verificar:** segundo o artigo, as 1.260 imagens têm 7.182 caixas em O e 14.702 em N. Se a nossa seleção der números próximos, ela é praticamente a mesma.
 - **Status:** a verificar quando o UIQM for implementado.
+- **Atualização (09/11/2026, `scripts/uiqm.py`):** confirmado. Com a implementação mais usada na área (FUnIE-GAN), as 4.200 imagens de teste têm UIQM de 0,04 a 3,9 (mediana de 2,6 em 256×256 e de 2,1 na resolução original). O percentil 30 fica em 2,25 (256×256) ou 1,74 (resolução original), e só 3 imagens ficam abaixo de 0,095. A seleção pelo percentil não reproduz a dos autores (A-14).
 
 ## A-12. O YOLO.zip dos autores foi gerado com recorte e contém 21 linhas inválidas
 
@@ -158,3 +159,42 @@ Notação: **O** = anotações originais do RUOD; **N** = anotações novas do R
   - A Seção IV replicada usa, em cada resultado, a escala do artigo: Tabela 1 e Figura 6 em 1920×1080, Figura 5 em 800×600. A Tabela 1 também é mostrada em 800×600.
   - As Tabelas 8 e 9 serão calculadas em 800×600 (principal: o método declarado e o usado na Figura 5), em 1920×1080 e na resolução original (D-15).
 - **Tratamento:** D-15.
+
+## A-14. A seleção das 30% piores imagens pelo UIQM não reproduz a do artigo
+
+- **Contexto:** a Tabela 9 usa as 1.260 imagens de teste (30%) com menor UIQM. Segundo o artigo, elas têm 7.182 caixas em O e 14.702 em N. Essas contagens servem para conferir se a seleção replicada é a mesma (A-11).
+- **Evidência (09/11/2026, `results/uiqm/uiqm.md`):**
+  - Com a implementação do FUnIE-GAN, conferida contra o código original, as 30% piores têm 5.960 caixas em O e 18.385 em N (imagens em 256×256), ou 6.187 e 18.621 (resolução original).
+  - Sem as imagens com mais de 100 caixas, N fica com 12.359 ou 12.830.
+  - Para comparação, um sorteio aleatório de 1.260 imagens dá 6.894 ± 200 caixas em O e 18.118 ± 974 em N. A seleção do artigo tem mais caixas de O e menos de N do que um sorteio; a nossa, menos de O.
+- **Critérios alternativos testados:** os 30% menores e maiores de cada componente (UICM, UISM, UIConM) e do UIQM, nas duas resoluções. Nenhum reproduz as duas contagens ao mesmo tempo.
+  - O mais próximo é, curiosamente, o dos **30% maiores** UIQM na resolução original: 7.197 caixas em O (artigo: 7.182) e 15.033 em N sem as imagens com mais de 100 (artigo: 14.702).
+  - Isso contradiz o que o artigo descreve, e a proximidade em O pode ser acaso (o desvio do sorteio é de cerca de 200). Não há base para adotá-lo.
+- **Consequência:** a Tabela 9 replicada usa um subconjunto diferente do dos autores. A comparação dos valores é a menos confiável da replicação, mas a tendência (O→O↓ × N→N↓) ainda pode ser comparada. As duas variantes (256×256 e resolução original) são relatadas.
+- **O que resolveria:** a lista de imagens ou a implementação do UIQM dos autores.
+- **Tratamento:** D-20.
+
+## A-15. O Ultralytics 8.4 aumenta o `max_det` sozinho em conjuntos com imagens muito densas
+
+- **Evidência (09/11/2026):** no treino do teste rápido em N, o Ultralytics avisou: "Dataset images contain up to 943 objects (train=182, val=943), but max_det=300 ... Setting max_det=943 to match the observed maximum".
+  - O código (`ultralytics/models/yolo/detect/val.py`, função logo acima da linha 91) faz isso quando algum rótulo do conjunto avaliado tem mais objetos que o `max_det` **e** o `max_det` está no valor padrão (300).
+  - Passar `max_det=300` explicitamente não impede, porque a comparação é pelo valor.
+- **Por que importa:** o protocolo do artigo usa os padrões de cada arquitetura (D-12), e o RUOD-R tem imagens de teste com até 943 caixas. Avaliar no teste completo de N mudaria o `max_det` sem aviso no resultado. Não se sabe qual versão do Ultralytics os autores usaram, nem se ela tinha esse comportamento.
+- **Tratamento:** o `predict.py` gera as predições sobre a árvore de O, que tem as mesmas imagens e no máximo 195 caixas por imagem, então o `max_det` fica em 300. As métricas internas usam os testes filtrados (até 100 caixas). O aviso só aparece na validação final do treino em N, que não é usada.
+
+## A-16. O Ultralytics 8.4 reduz o batch sozinho quando falta memória na GPU
+
+- **Evidência (09/11/2026, `scripts/benchmark_gpu.py`):** com batch 8 na 4060 Ti, o Ultralytics avisou "CUDA out of memory with batch=8. Reducing to batch=4 and retrying (1/3)" e continuou com batch 4.
+  - O código (`ultralytics/engine/trainer.py`) faz isso na primeira época, até 3 vezes, sempre pela metade.
+  - O `args.yaml` do treino, gravado antes, continua mostrando o batch pedido.
+  - A primeira versão do benchmark mediu, sem perceber, o batch 4 como se fosse 8: a mesma velocidade por iteração com o dobro de imagens. Foi assim que a redução foi descoberta.
+- **Por que importa:** numa GPU com pouca memória, um treino pedido com o batch 16 do artigo pode rodar com 8 sem que os arquivos de resultado mostrem isso.
+- **Tratamento:**
+  - O `train.py` registra no `manifesto.json` o `batch_pedido`, o `batch_efetivo` e o número de reduções, e avisa no fim se eles diferirem.
+  - O `benchmark_gpu.py` marca esse caso como "não cabe".
+  - O README orienta conferir o manifesto (D-22).
+
+## Nota: o modo offline impediu uma instalação automática
+
+Ao gerar predições com `save_json=True`, o Ultralytics 8.4 tentou instalar sozinho o pacote `faster-coco-eval` (aviso "requirements: AutoUpdate skipped (offline)"). O `YOLO_OFFLINE=1` dos scripts (D-16) bloqueou a instalação. Não há efeito nas predições, que são gravadas antes dessa etapa.
+

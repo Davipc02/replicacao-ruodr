@@ -327,6 +327,120 @@ O residente não tinha entendido o que significa "a Figura 5 está em 800×600".
 
 **Verificação independente sugerida ao residente** (não executada pelo assistente, porque exige baixar o kit): clonar `https://github.com/Ali-Awad/Annotations-Toolkit` em `data/raw/Annotations-Toolkit` e rodar `resize_annotations(..., to_size=(1920, 1080), clamp=True, drop_tiny=1e-9)` com o `PYTHONPATH` apontando para o `src/` do kit. O resultado esperado para o RUOD é `[522, 15757, 58624]`.
 
+## 2026-11-09
+
+### 1. Decisões de avaliação aprovadas
+O residente aprovou a D-12 (`max_det` 300), a D-13 (pycocotools sobre o JSON do Ultralytics), a D-14 (P e R do protocolo do artigo), a D-19 (avaliar o `last.pt`) e a D-23 (confiança de 0,05 e NMS de 0,7). Status alterado para "adotada (09/11/2026)".
+
+### 2. UIQM das imagens de teste (Tabela 9)
+**Por quê:** a Tabela 9 usa as 30% imagens de teste com menor UIQM (D-20, A-11).
+
+**O que foi feito:**
+- O assistente leu a implementação em Python mais usada na área (FUnIE-GAN, `Evaluation/uqim_utils.py` e `measure_uiqm.py`, via `gh api`) e a traduziu para NumPy vetorizado em `scripts/uiqm.py`. O original percorre blocos de 10×10 em laços Python, o que levaria horas nas imagens 4K.
+- **Fidelidade:** foram mantidos os detalhes do original: média aparada começando em T_aL + 1, peso 0,144 para o canal azul (o artigo de Panetta usa 0,114) e divisão inteira em blocos.
+- **Conferência:** contra uma tradução literal do código original em 4 imagens, as diferenças foram de cerca de 10⁻⁶.
+- **Duas variantes:** imagens em 256×256 (protocolo do FUnIE-GAN) e na resolução original.
+
+```bash
+# [assistente]
+.venv/bin/python scripts/uiqm.py --validar 4       # conferência contra o código de referência
+.venv/bin/python scripts/uiqm.py --workers 10      # 4.200 imagens, cerca de 4 min
+.venv/bin/python scripts/uiqm.py --so-relatorio    # refaz o relatório a partir do CSV, com os critérios alternativos
+```
+
+**Resultado** (`results/uiqm/`):
+- UIQM de 0,04 a 3,9; só 3 imagens abaixo do limiar de 0,095 do artigo (A-11 confirmado).
+- As 30% piores têm cerca de 6.000 caixas em O e 18.400 em N, contra 7.182 e 14.702 no artigo.
+- Nenhum de 16 critérios alternativos reproduz as duas contagens (A-14).
+- A D-20 continua como proposta (principal em 256×256).
+
+### 3. Scripts de avaliação e treino
+**Arquivos criados:**
+- `scripts/evaluate.py`: Tabelas 4 a 9 a partir das predições dos dois modelos.
+  - Tabelas 4 e 6: P e R da D-14 e mAP do COCOeval.
+  - Tabela 5: subconjunto pareado da Seção IV.
+  - Tabela 7: O\* com a taxa de virada e duas variantes.
+  - Tabela 8: três escalas.
+  - Tabela 9: duas variantes do UIQM.
+- `scripts/predict.py`: predições no teste com `val(save_json=True)`, conf 0,05, NMS 0,7 e `max_det` 300. Remapeia os IDs e registra as métricas internas do Ultralytics nos testes filtrados de O e N.
+- `scripts/train.py` e `configs/treino_yolo11x.yaml`: treino com a configuração do artigo e decisões. Grava um `manifesto.json` com versões, GPU, commit do código, argumentos, duração e batch efetivo.
+- `scripts/testar_avaliador.py`: testes do avaliador com predições sintéticas.
+- `scripts/benchmark_gpu.py`: velocidade e memória do treino numa GPU.
+- `README.md`: instruções completas, inclusive dos 2 treinos na GPU.
+
+**Ajustes durante o trabalho:**
+- O PyYAML não está no ambiente; o `train.py` usa o leitor de YAML do próprio Ultralytics, sem instalar nada.
+- O `.gitignore` não cobria a pasta `predicoes/` (as predições do teste rápido têm cerca de 120 MB cada); foi corrigido antes do commit.
+
+### 4. Testes do avaliador
+```bash
+# [assistente]
+.venv/bin/python scripts/testar_avaliador.py
+```
+Os três testes passaram (`results/avaliacao/teste_avaliador.md`):
+1. O gabarito de O como predição dá mAP50-95 = 1, P = R = 1.
+2. As caixas de N como predição contra O dão taxa de virada de 100% e P = 1 em O\*.
+3. O mAP50-95 é idêntico em 800×600, 1920×1080 e na resolução original (0,4763), enquanto o mAP de pequenos muda com a escala.
+
+Na primeira execução, o teste 2 deu 99,99%. As 3 caixas que faltavam eram as degeneradas do teste de N (A-07), cujo IoU é 0 até consigo mesmas. O teste passou a excluí-las; o avaliador estava certo.
+
+### 5. Teste rápido do pipeline (GPU local)
+```bash
+# [assistente]
+.venv/bin/python scripts/train.py --dominio O --modelo weights/yolo11n.pt --epochs 1 --fraction 0.1 --nome teste_rapido_O
+.venv/bin/python scripts/train.py --dominio N --modelo weights/yolo11n.pt --epochs 1 --fraction 0.1 --nome teste_rapido_N
+.venv/bin/python scripts/predict.py --pesos runs/teste_rapido_O/weights/last.pt --saida results/avaliacao/teste_rapido/predicoes/O.json
+.venv/bin/python scripts/predict.py --pesos runs/teste_rapido_N/weights/last.pt --saida results/avaliacao/teste_rapido/predicoes/N.json
+.venv/bin/python scripts/evaluate.py --pred-O ... --pred-N ... --saida results/avaliacao/teste_rapido
+```
+**Resultado:**
+- Cada treino levou cerca de 1 min e cada predição cerca de 1 min (4.200 imagens).
+- A avaliação completa levou 3min46s, com cerca de 1,2 milhão de detecções por modelo.
+- Todas as tabelas foram geradas (`results/avaliacao/teste_rapido/avaliacao.md`). Os valores ficam perto de zero, como esperado para 1 época em 10% dos dados, porque a época inteira cai dentro do aquecimento da taxa de aprendizado.
+- A conferência do A-10 (P + taxa × (1 − P) = P medido em O\*) fecha.
+
+**Comportamentos do Ultralytics 8.4 encontrados:**
+- aumento automático do `max_det` (A-15);
+- tentativa de instalar o `faster-coco-eval`, bloqueada pelo modo offline (D-16).
+
+### 6. Benchmark do YOLO11x na RTX 4060 Ti
+```bash
+# [assistente]
+.venv/bin/python scripts/benchmark_gpu.py --batches 4 6 8
+```
+**Resultado** (`results/benchmark/`): batch 4 e 6 cabem (4,5 e 6,6 GB, cerca de 28 imagens/s, cerca de 4,8 h por treino completo); batch 8 não cabe.
+
+A primeira execução mostrou o batch 8 com o dobro da velocidade do 4. O log revelou que o Ultralytics tinha reduzido o batch para 4 sozinho por falta de memória (A-16). O benchmark e o `train.py` passaram a detectar e registrar isso.
+
+**Consequências para a D-18 e a D-22:**
+- a estimativa anterior para a GPU local (10 a 15 h por treino) era pessimista: medido, são cerca de 5 h por treino;
+- o batch 16 precisa de uns 18 GB, então uma GPU de 24 GB basta.
+
+### 7. Teste curto (validação com um modelo que aprendeu algo)
+**Por quê:** com 1 época, o teste rápido só mostra que o pipeline roda. Com um modelo que de fato aprende, dá para conferir o avaliador contra as métricas do próprio Ultralytics.
+
+```bash
+# [assistente]: YOLO11n, 10 épocas, 25% do treino, nos dois domínios; depois predict.py e evaluate.py
+.venv/bin/python scripts/train.py --dominio O --modelo weights/yolo11n.pt --epochs 10 --fraction 0.25 --nome teste_curto_O
+.venv/bin/python scripts/train.py --dominio N --modelo weights/yolo11n.pt --epochs 10 --fraction 0.25 --nome teste_curto_N
+```
+
+**Resultado** (`results/avaliacao/teste_curto/avaliacao.md`):
+- Cada treino levou cerca de 2,3 min; as predições, cerca de 42 s por modelo (43 mil e 100 mil detecções).
+- **mAP do nosso avaliador (COCOeval) × mAP interno do Ultralytics nos mesmos testes filtrados:** coincidem em até 0,001 nos 4 cenários.
+
+| Cenário | mAP50 nosso | mAP50 Ultralytics | mAP50-95 nosso | mAP50-95 Ultralytics |
+|---|---:|---:|---:|---:|
+| O→O | 0,249 | 0,249 | 0,139 | 0,138 |
+| N→N | 0,221 | 0,221 | 0,134 | 0,134 |
+| N→O | 0,245 | 0,245 | 0,124 | 0,123 |
+| O→N | 0,188 | 0,187 | 0,105 | 0,104 |
+
+  Isso confirma, de uma vez, a exportação das predições, a troca de IDs, o filtro de mais de 100 caixas e o uso do COCOeval (D-13). A precisão e o recall diferem dos do Ultralytics, como esperado (A-10, D-14).
+- **Conferência do A-10:** a precisão prevista em O\* pela taxa de virada (0,307) bate com a medida (0,304).
+- Mesmo esse modelo fraco já mostra os padrões do artigo: queda de recall de O→O para O→N, precisão menor em N→N e taxa de virada de 13,2% (variantes: 15,4% sem exclusividade, 7,1% estrita).
+
 ### Próximos passos
-1. Scripts de avaliação (4 cenários, subconjunto pareado, O\*, tamanhos em três escalas, UIQM) e teste rápido na GPU local. Antes, levar ao residente as decisões pendentes dessa parte (D-12, D-13, D-14, D-19, D-23).
-2. Configuração e README dos 2 treinos do YOLO11x.
+1. Decisões a aprovar pelo residente: D-09, D-10, D-11, D-21, D-22 e D-28 (configuração do treino), D-16 (modo offline) e D-20 (UIQM).
+2. Onde treinar (D-18): GPU do CEIA, alugada ou a 4060 Ti local (cerca de 10 h para os dois treinos, com batch 6).
+3. Os 2 treinos do YOLO11x, seguindo o README, e depois `predict.py` e `evaluate.py`.

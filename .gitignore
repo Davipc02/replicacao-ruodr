@@ -4,6 +4,7 @@ data/
 weights/
 runs/
 results/**/predictions/
+results/**/predicoes/
 __pycache__/
 *.pyc
 *.cache

@@ -1,0 +1,25 @@
+# Treino do YOLO11x no RUOD (O) ou no RUOD-R (N): Seção V-A do artigo + decisões em docs/DECISOES.md.
+# Lido por scripts/train.py, que acrescenta data=data/<ruod|ruodr>.yaml e o modelo. Chaves = argumentos do Ultralytics.
+
+# --- do artigo (Seção V-A)
+epochs: 50
+batch: 16             # D-22: se não couber na GPU, use --batch 8 (o Ultralytics acumula gradientes até nbs=64)
+optimizer: SGD        # D-21: o padrão do Ultralytics é "auto"
+lr0: 0.01
+momentum: 0.937
+weight_decay: 0.0005
+warmup_epochs: 3
+cos_lr: true          # D-21: o padrão do Ultralytics é false
+mosaic: 1.0           # Mosaic com probabilidade 1,0 (aumentos padrão: HSV, escala, translação)
+
+# --- não especificado pelo artigo (decisões documentadas)
+imgsz: 640            # D-09
+close_mosaic: 10      # D-10 (padrão)
+seed: 0               # D-11
+deterministic: true   # D-11
+nbs: 64               # D-22 (padrão)
+val: false            # D-28: sem validação por época; o modelo avaliado é o last.pt (D-19)
+plots: false          # evita o download automático da fonte usada nos gráficos; as curvas vêm do results.csv
+amp: true
+cache: false          # não usar cache em disco (gastaria cerca de 9 GB)
+workers: 8
