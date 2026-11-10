@@ -463,6 +463,28 @@ Em relação à versão de 07/11, o relatório mudou só nessa linha e na data d
 ### 3. Decisões de treino aprovadas
 O residente aprovou as decisões que estavam como "proposta": D-09 (`imgsz=640`), D-10 (`close_mosaic=10`), D-11 (`seed=0`, `deterministic=True`), D-16 (`YOLO_OFFLINE=1`), D-20 (UIQM do FUnIE-GAN, com 256×256 como variante principal), D-21 (SGD e taxa de aprendizado em cosseno), D-22 (batch 16 quando couber, senão o maior possível, com `nbs=64`) e D-28 (treino sem validação por época). Status alterado para "adotada (10/11/2026)". Com isso, a configuração dos treinos (`configs/treino_yolo11x.yaml`) está fechada. Fica pendente só a D-18 (onde treinar), que o residente ainda está avaliando.
 
+### 4. Cópias intermediárias do checkpoint (D-29)
+**Por quê:** o residente perguntou se dava para verificar o treino antes do fim. Entre as opções apresentadas, aprovou guardar cópias do checkpoint a cada 10 épocas, para traçar depois a curva de aprendizado no teste. As cópias não são usadas para escolher modelo nem para mudar o treino (D-19, D-28).
+
+**Mudanças:**
+- `configs/treino_yolo11x.yaml`: `save_period: 10`. O Ultralytics grava `weights/epoch<k>.pt` quando o índice da época (que começa em 0) é múltiplo de 10: `epoch0.pt`, `epoch10.pt`, `epoch20.pt`, `epoch30.pt` e `epoch40.pt`, no fim das épocas 1, 11, 21, 31 e 41 do `results.csv`. A última (época 50) é o próprio `last.pt`. A `epoch40.pt` é a primeira sem mosaico (`close_mosaic=10`).
+- `scripts/train.py`: o cabeçalho passou a descrever esses arquivos.
+- `scripts/predict.py`: corrigido um defeito encontrado no teste. Com `--limite`, o `.yaml` temporário não tinha as chaves `train` e `val`, que o Ultralytics exige, e a predição falhava. Os testes rápido e curto não pegaram o defeito porque usaram o teste inteiro.
+
+**Testes (GPU local, YOLO11n, 12 épocas, 2% do treino):**
+```bash
+# [assistente]
+.venv/bin/python scripts/train.py --dominio O --modelo weights/yolo11n.pt --epochs 12 --fraction 0.02 --nome teste_sp_com
+.venv/bin/python scripts/train.py --dominio O --modelo weights/yolo11n.pt --epochs 12 --fraction 0.02 --nome teste_sp_sem save_period=-1
+.venv/bin/python scripts/predict.py --pesos runs/teste_sp_com/weights/epoch10.pt --saida <rascunho>/pred_epoch10.json --limite 50
+```
+- **Gravação:** `teste_sp_com` gravou `epoch0.pt` e `epoch10.pt`. Dentro deles, o campo `epoch` vale 0 e 10, com 1 e 11 linhas do `results.csv`, e há estado do otimizador (momento do SGD).
+- **Efeito no treino:** nenhum. O `results.csv` (sem a coluna de tempo) e os pesos finais de `teste_sp_com` e `teste_sp_sem` saíram idênticos bit a bit.
+- **Uso:** o `predict.py` gera predições a partir de uma cópia intermediária normalmente (1.109 detecções em 50 imagens, em 4 s).
+- **Tamanho:** cada cópia guarda os pesos em fp16 e o momento do SGD, um valor por parâmetro. No YOLO11n, isso dá 5,5 + 5,2 = 10,7 MB, e o arquivo tem 10,77 MB. No YOLO11x (56,97 milhões de parâmetros), dá 114,4 + 113,9 ≈ **228 MB por cópia**, cerca de 1,1 GB por treino e 2,3 GB nos dois. Uma tentativa de medir direto no YOLO11x, com 1 época curta, não serviu: o otimizador ainda não tinha estado salvo, e o arquivo saiu com o tamanho do modelo final.
+
+As pastas `runs/teste_sp_com` e `runs/teste_sp_sem` ficam fora do git.
+
 ### Próximos passos
 1. Onde treinar (D-18): GPU do CEIA, alugada (24 GB ou mais, para o batch 16) ou a 4060 Ti local (cerca de 10 h para os dois treinos, com batch 6).
 2. Os 2 treinos do YOLO11x, seguindo o README, conferindo o `batch_efetivo` no `manifesto.json`.

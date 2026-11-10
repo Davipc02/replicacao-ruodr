@@ -141,8 +141,9 @@ Medido com `scripts/benchmark_gpu.py` (YOLO11x, 640 px, AMP, mesma configuraçã
    ```bash
    YOLO_OFFLINE=1 .venv/bin/yolo train resume model=runs/yolo11x_O/weights/last.pt
    ```
-7. Trazer de volta, para cada treino, `runs/yolo11x_<O|N>/` inteira (cerca de 120 MB cada: `weights/last.pt`,
-   `results.csv`, `args.yaml` e `manifesto.json`). Com `scp` ou `rsync`:
+7. Trazer de volta, para cada treino, `runs/yolo11x_<O|N>/` inteira (cerca de 1,4 GB cada: `weights/last.pt`, as
+   cópias intermediárias `weights/epoch0/10/20/30/40.pt` (D-29, cerca de 228 MB cada), `results.csv`, `args.yaml`
+   e `manifesto.json`). Com `scp` ou `rsync`:
    ```bash
    rsync -av usuario@maquina:caminho/replicacao-ruodr/runs/yolo11x_O runs/
    ```
@@ -167,6 +168,10 @@ Pode rodar na GPU local (a inferência do YOLO11x cabe em 8 GB) ou na máquina d
 .venv/bin/python scripts/evaluate.py --pred-O results/avaliacao/yolo11x/predicoes/O.json --pred-N results/avaliacao/yolo11x/predicoes/N.json --saida results/avaliacao/yolo11x
 ```
 O resultado sai em `results/avaliacao/yolo11x/avaliacao.md` (artigo × replicado). As predições ficam fora do git.
+
+**Curva de aprendizado (D-29), depois dos treinos:** as cópias `weights/epoch<k>.pt` (fim das épocas 1, 11, 21, 31
+e 41) podem ser avaliadas do mesmo jeito, trocando o `--pesos` (por exemplo, `runs/yolo11x_O/weights/epoch20.pt`).
+É uma análise descritiva: o modelo das tabelas continua sendo o `last.pt` (D-19).
 
 ## 6. Principais pontos de atenção (detalhes em docs/)
 

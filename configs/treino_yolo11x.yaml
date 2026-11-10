@@ -19,6 +19,7 @@ seed: 0               # D-11
 deterministic: true   # D-11
 nbs: 64               # D-22 (padrão)
 val: false            # D-28: sem validação por época; o modelo avaliado é o last.pt (D-19)
+save_period: 10       # D-29: guarda weights/epoch0, 10, 20, 30 e 40.pt (épocas 1, 11, 21, 31 e 41) para a curva de aprendizado
 plots: false          # evita o download automático da fonte usada nos gráficos; as curvas vêm do results.csv
 amp: true
 cache: false          # não usar cache em disco (gastaria cerca de 9 GB)

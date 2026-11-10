@@ -68,7 +68,8 @@ def main() -> None:
             lst = tmp / "teste.txt"
             lst.write_text("".join(f"{DATA / TREE['O'] / 'images' / 'test' / n}\n" for n in names))
             yaml = tmp / "dados.yaml"
-            yaml.write_text(f"path: {DATA / TREE['O']}\ntest: {lst}\nnames:\n" +
+            # train e val são obrigatórios no .yaml do Ultralytics; só o test é usado (split="test")
+            yaml.write_text(f"path: {DATA / TREE['O']}\ntrain: {lst}\nval: {lst}\ntest: {lst}\nnames:\n" +
                             "".join(f"  {i}: {c}\n" for i, c in enumerate(CLASSES)))
         else:
             # Árvore de O de propósito: o Ultralytics 8.4 aumenta o max_det sozinho quando algum rótulo do conjunto

@@ -3,6 +3,7 @@
 Lê os hiperparâmetros de configs/treino_yolo11x.yaml (Seção V-A do artigo + decisões documentadas), usa os dados
 montados por scripts/prepare_data.py (data/ruod.yaml ou data/ruodr.yaml) e grava em runs/<nome>/:
   weights/last.pt  (modelo avaliado, D-19)   results.csv  (perdas por época)   manifesto.json (registro do treino)
+  weights/epoch<k>.pt  (cópias intermediárias a cada 10 épocas, D-29; k começa em 0, então epoch10.pt = fim da época 11)
 
 Uso (treino completo, numa GPU com ~24 GB ou mais):
   .venv/bin/python scripts/train.py --dominio O --modelo weights/yolo11x.pt
