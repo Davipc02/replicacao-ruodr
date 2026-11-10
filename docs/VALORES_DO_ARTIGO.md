@@ -8,7 +8,7 @@ Notação: O = rótulos originais (RUOD); N = rótulos novos (RUOD-R); X→Y = t
 
 ## Seção IV: análise estatística (sem modelo)
 
-### Totais e Tabela 1 (tamanhos com as imagens em 800×600)
+### Totais e Tabela 1 (tamanhos de caixa)
 
 | Anotações | Pequenos (< 32²) | Médios | Grandes (≥ 96²) | Total |
 |---|---:|---:|---:|---:|
@@ -16,7 +16,9 @@ Notação: O = rótulos originais (RUOD); N = rótulos novos (RUOD-R); X→Y = t
 | RUOD-R | 73.601 | 86.632 | 103.030 | 263.263 |
 | Aumento | ≈ 141× | ≈ 5,5× | ≈ 1,8× | ≈ 3,5× |
 
-A Figura 3 dá totais de 74.904 e 263.279 (A-02).
+A legenda diz que as imagens foram redimensionadas para 800×600, mas estes números só se reproduzem com as caixas em 1920×1080 (A-13).
+
+A Figura 3 imprime totais de 74.904 e 263.279, mas as classes do RUOD-R somam 263.270 (ver abaixo e A-02).
 
 ### Figura 3: instâncias por classe
 
@@ -32,9 +34,10 @@ A Figura 3 dá totais de 74.904 e 263.279 (A-02).
 | cuttlefish | 5.328 | 7,1 | 5.664 | 2,2 |
 | turtle | 4.120 | 5,5 | 4.198 | 1,6 |
 | jellyfish | 2.645 | 3,5 | 13.896 | 5,3 |
-| **Total (figura)** | **74.904** | | **263.279** | |
+| **Soma das classes** | **74.904** | | **263.270** | |
+| **Total impresso no centro da figura** | **74.904** | | **263.279** | |
 
-Na leitura dos rótulos da figura, a coluna do RUOD-R soma 263.270, não os 263.279 do centro do gráfico. Vale reconferir na imagem ampliada.
+Os rótulos da coluna RUOD-R somam 263.270, não os 263.279 do centro do gráfico. A Figura 7 confirma os rótulos: classe por classe, ela dá os mesmos valores (ver abaixo). O 263.279 é provavelmente erro de digitação (A-02, A-09).
 
 ### Texto da Seção IV-B
 - Mais da metade das imagens do RUOD tem 4 caixas ou menos.
@@ -50,6 +53,8 @@ Na leitura dos rótulos da figura, a coluna do RUOD-R soma 263.270, não os 263.
 - Diagonal: holothurian 6.605, echinus 10.230, scallop 6.002, starfish 7.520, fish 12.527, corals 6.102, diver 6.219, cuttlefish 5.157, turtle 4.048, jellyfish 2.462 (soma 66.872).
 - FN por classe (só em N): 6.424, 9.447, 23.156, 5.177, 96.366, 42.499, 848, 475, 134, 11.431 (soma 195.957).
 - FP por classe (só em O): 947, 1.022, 1.366, 499, 521, 2.725, 156, 136, 54, 165 (soma 7.591).
+- Fora da diagonal (pares com classes diferentes), somado por classe em N: holothurian 40, echinus 122, scallop 36, starfish 66, fish 67, corals 35, diver 24, cuttlefish 32, turtle 16, jellyfish 3 (soma 441).
+- Totais: O = 66.872 + 441 + 7.591 = 74.904; N = 66.872 + 441 + 195.957 = 263.270. Classe por classe, as linhas da matriz (diagonal + fora da diagonal + FN) reproduzem exatamente a coluna RUOD-R da Figura 3, e as colunas (diagonal + fora da diagonal + FP), a coluna RUOD. Exemplo: holothurian em N = 6.605 + 40 + 6.424 = 13.069.
 
 ### Figuras 8 e 9 (curvas em função do limiar de IoU, de 0,5 a 1,0)
 - A taxa de TP em relação ao RUOD-R nunca passa de 28% (cerca de 28% em IoU 0,5).
@@ -121,7 +126,7 @@ Imagens em que O e N têm o mesmo número de caixas, com correspondência um-par
 | **YOLOv11** | **38,1%** | **0,725** | **0,918** | **0,900** | **0,621** |
 | DynYOLO | 11,0% | 0,191 | 0,959 | 0,812 | 0,526 |
 
-### Tabela 8: mAP50–95 por tamanho (imagens em 800×600)
+### Tabela 8: mAP50–95 por tamanho
 
 | Detector | Treino→Teste | Pequenos | Médios | Grandes |
 |---|---|---:|---:|---:|
@@ -133,6 +138,8 @@ Imagens em que O e N têm o mesmo número de caixas, com correspondência um-par
 | RetinaNet | N→N | 0,160 | 0,450 | 0,643 |
 | **YOLOv11** | **N→N** | **0,242** | **0,533** | **0,738** |
 | DynYOLO | N→N | 0,212 | 0,517 | 0,730 |
+
+A legenda diz 800×600, como a da Tabela 1. A escala realmente usada não pode ser verificada (A-13); a replicação calcula em 800×600, 1920×1080 e na resolução original (D-15).
 
 ### Tabela 9: mAP de pequenos nos 30% de imagens de teste com menor UIQM (1.260 imagens)
 

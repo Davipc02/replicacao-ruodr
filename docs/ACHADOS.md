@@ -11,16 +11,17 @@ Notação: **O** = anotações originais do RUOD; **N** = anotações novas do R
 | Fonte | RUOD (O) | RUOD-R (N) |
 |---|---:|---:|
 | Texto do artigo (Seção IV-C e Tabela 1) | 74.903 | 263.263 |
-| Figura 3 do artigo (gráficos de pizza) | 74.904 | 263.279 |
+| Figura 3 do artigo, total impresso no centro dos gráficos | 74.904 | 263.279 |
+| Figura 3 do artigo, soma das classes (igual à Figura 7) | 74.904 | 263.270 |
 | Arquivos publicados (treino + teste) | 51.935 + 22.969 = **74.904** | 203.079 + 60.482 = **263.561** |
 
-- **O que isso significa:** os arquivos de anotação do RUOD-R que os autores publicaram no GitHub têm 298 caixas a mais do que o número do texto e 282 a mais do que o da figura. O próprio artigo já diverge internamente (texto × figura). No RUOD original a diferença é de 1 caixa, e a Figura 3 bate exatamente com os arquivos.
+- **O que isso significa:** os arquivos de anotação do RUOD-R que os autores publicaram no GitHub têm 298 caixas a mais do que o número do texto e 291 a mais do que a soma das classes da Figura 3. O total impresso no centro da Figura 3 (263.279) é provavelmente erro de digitação: a soma das classes da própria figura dá 263.270, e a Figura 7 reproduz essas contagens classe por classe (A-09, [VALORES_DO_ARTIGO.md](VALORES_DO_ARTIGO.md)). O próprio artigo já diverge internamente (texto × figuras). No RUOD original a diferença é de 1 caixa, e a Figura 3 bate exatamente com os arquivos.
 - **Tamanho da diferença:** 298 em 263 mil, ou 0,11%. É pequena demais para mudar qualquer conclusão, mas impede que a Seção IV seja reproduzida "ao número exato".
 - **Hipóteses (não verificáveis por nós):** (1) os autores corrigiram anotações depois de calcular as estatísticas do artigo, e o repositório tem a versão final; (2) as estatísticas foram calculadas depois de alguma limpeza não descrita. A hipótese (2) é pouco provável: só há 16 caixas degeneradas e 1 duplicata (A-07), muito menos que 298.
 - **Verificação:** contagem de `annotations` nos JSONs (versão do repositório no commit `988939f`, de 19/04/2026).
 - **A diferença de 1 caixa no RUOD está explicada (06/11/2026):** o texto (74.903) não conta a caixa da imagem com EXIF (A-05), que fica fora da imagem e é descartada quando os autores recortam as caixas e tiram as de área zero. Essa mesma regra reproduz exatamente a Tabela 1 do RUOD (A-13). No RUOD-R, a mesma regra tira 21 caixas (263.540), e ainda sobram 277 a mais que o texto.
-- **Por classe (05/11/2026):** no RUOD original, os arquivos batem com a Figura 3 em todas as classes. No RUOD-R, as caixas a mais estão espalhadas por 9 das 10 classes: corals +138, fish +42, holothurian +32, diver +24, starfish +19, echinus +13, scallop +13, cuttlefish +9, jellyfish +1, turtle 0. Isso reforça a hipótese (1), uma revisão geral posterior. Fonte: `results/verificacao/verificacao_dados.md`, seção 3.
-- **Tratamento:** usar os arquivos publicados, a única versão disponível (D-01). A tabela "reportado × replicado" da Seção IV (`results/secao4/secao4.md`, criada em 06/11/2026) mostra as duas referências do artigo e explica a diferença.
+- **Por classe (05/11/2026):** no RUOD original, os arquivos batem com a Figura 3 em todas as classes. No RUOD-R, as caixas a mais estão espalhadas por 9 das 10 classes: corals +138, fish +42, holothurian +32, diver +24, starfish +19, echinus +13, scallop +13, cuttlefish +9, jellyfish +1, turtle 0 (soma: 291). Isso reforça a hipótese (1), uma revisão geral posterior. Fonte: `results/verificacao/verificacao_dados.md`, seção 3.
+- **Tratamento:** usar os arquivos publicados, a única versão disponível (D-01). A tabela "reportado × replicado" da Seção IV (`results/secao4/secao4.md`, criada em 06/11/2026) compara os arquivos com o total do texto e com os dois da Figura 3 (o impresso e a soma das classes, incluída em 10/11/2026).
 
 ## A-03. Instâncias removidas pelo filtro de mais de 100 caixas no teste do RUOD-R
 
@@ -49,10 +50,12 @@ Notação: **O** = anotações originais do RUOD; **N** = anotações novas do R
 - **Por que importa (corrigido em 05/11/2026):** o Ultralytics descarta do treino a imagem **inteira** se alguma coordenada YOLO (centro ou tamanho, normalizados) passar de 1,01 ou ficar abaixo de −0,01 (`ultralytics/data/utils.py`, `verify_image_label`, linha 473). Uma caixa que passa poucos pixels da borda **não** dispara essa checagem, porque o centro continua dentro da imagem; além disso, o Ultralytics recorta as caixas na borda durante os aumentos. Sem recorte, seriam descartadas só 4 imagens de treino (3 de N e 1 de O, a de A-05), mais 1 imagem de teste de N. A versão inicial deste achado dava a entender que as cerca de 2.200 caixas fora da borda causariam muitos descartes; não causam.
 - **Tratamento:** recortar as caixas na borda ao converter para o formato YOLO (D-07), como também fazem o kit e o YOLO.zip dos autores. A avaliação usa os JSONs COCO sem alteração (D-08).
 
-## A-07. Caixas degeneradas e duplicadas no RUOD-R
+## A-07. Caixas degeneradas, fora da imagem e duplicadas no RUOD-R
 
-- **Evidência:** 13 caixas no treino e 3 no teste de N têm largura ou altura igual a 0, por exemplo `[572, 47, 0, 0]`. Há também 1 duplicata exata no treino (mesma imagem, classe e caixa). Em O não há nenhum desses casos.
-- **Tratamento:** descartar caixas com largura ou altura ≤ 0 nos rótulos de treino (D-07). Na avaliação, mantê-las como publicadas (D-08): as 3 do teste contam como objetos não detectados, com efeito desprezível (3 em cerca de 60 mil). A duplicata exata é removida pelo próprio Ultralytics ao ler os rótulos: o treino de N fica com 203.061 caixas, 1 a menos que as 203.062 escritas (`results/preparacao/`).
+- **Evidência:** 13 caixas no treino e 3 no teste de N têm largura ou altura igual a 0, por exemplo `[572, 47, 0, 0]`. Há também 1 duplicata exata no treino (`009092.jpg`: uma caixa de corals do tamanho da imagem inteira, repetida). Em O não há nenhum desses casos.
+- **Tratamento:** ao converter os rótulos para o formato YOLO (treino e teste), recortar cada caixa na borda da imagem e descartar a que ficar com largura ou altura ≤ 0 (D-07). A regra pega as 13 degeneradas e também 4 caixas inteiramente fora da imagem, que somem com o recorte (A-12). Exemplo: em `004657.jpg` (800×533), uma caixa começa em y = 648. Por isso o treino de N tem 203.079 − 13 − 4 = 203.062 caixas escritas, e o teste, 60.482 − 3 − 1 = 60.478 (`results/preparacao/`). Esses rótulos de teste só servem para a métrica interna do Ultralytics; não escolhem o modelo, porque o avaliado é o `last.pt` (D-19). No RUOD-R inteiro, a regra tira 21 caixas: 16 degeneradas e 5 fora da imagem (A-02). Em O, ela tira 1 caixa, a da imagem com EXIF (A-05).
+- **Na avaliação:** as caixas ficam como publicadas (D-08). As 3 degeneradas do teste contam como objetos não detectados, com efeito desprezível (3 em 45.616 caixas do teste filtrado). A caixa de teste fora da imagem está numa imagem removida pelo filtro de mais de 100 caixas (`006606.jpg`, D-06).
+- **Duplicata:** o próprio Ultralytics a remove ao ler os rótulos, e o treino de N fica com 203.061 caixas.
 
 ## A-08. O campo `area` do RUOD-R não é largura × altura
 

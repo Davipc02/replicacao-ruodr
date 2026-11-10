@@ -290,8 +290,8 @@ Arquivo criado: `scripts/secao4.py`. Os gráficos seguem a paleta validada da sk
 
 **Diferenças que restam:** atribuídas à versão das anotações publicadas (A-02): o RUOD-R tem cerca de 277 caixas a mais que o texto do artigo, mesmo com a regra da Tabela 1.
 
-### 6. Explicação ao residente e verificação do A-13
-O residente pediu uma explicação detalhada de toda a Seção IV e quis saber como ter certeza sobre o A-13. Ao preparar a resposta, o assistente fez três verificações adicionais, todas só de leitura:
+### 6. Verificação do A-13
+O residente pediu explicações sobre a Seção IV e quis entender como ter certeza sobre o A-13. Ao preparar a resposta, o assistente fez três verificações adicionais, todas só de leitura:
 - **Kit dos autores:** o README (`gh api repos/Ali-Awad/Annotations-Toolkit/contents/README.md`) mostra o comando `anno coco-resize`, com `--to-size`, `--clamp` e `--drop-tiny`, o que permite refazer a Tabela 1 com o código deles. O fluxo do README também sugere que a reanotação foi exportada num referencial próprio e depois alinhada ao original (`coco-align --sync-size`).
 - **Faixa de escalas:** só imagens-alvo de 2.073.600 a 2.073.651 pixels reproduzem os três números do RUOD.
 - **Figuras 5 e 6 no PDF** (recorte com `pdftoppm -r 250 -f 7 -l 7 ...`):
@@ -301,14 +301,11 @@ O residente pediu uma explicação detalhada de toda a Seção IV e quis saber c
 
 **Conclusão:** o artigo mede os tamanhos em duas escalas. A Tabela 1 e a Figura 6 estão em 1920×1080; a Figura 5, em 800×600, como diz o texto. A versão de 06/11 do A-13 estava errada sobre a Figura 5, e a Figura 5 replicada tinha sido gerada em 1920×1080.
 
-Também foi descartada uma pista: testar se o campo `area` do RUOD-R, reescalado para 1920×1080, daria números inteiros. Deu 2% em todas as escalas testadas, ou seja, não diferencia nenhuma.
 
 ## 2026-11-07
 
-### 1. Figura comparativa para explicar o A-13
-O residente não tinha entendido o que significa "a Figura 5 está em 800×600". O assistente explicou com um exemplo (a mesma tartaruga ocupando a imagem inteira tem 480.000 px em 800×600 e 2.073.600 px em 1920×1080, e a maior caixa possível é a imagem inteira). Também montou a figura `results/secao4/figuras/a13_figura5_escalas.png`, com a Figura 5 do artigo ao lado da reconstrução em 800×600 (igual) e em 1920×1080 (deslocada para a direita, com barras além do fim do eixo do artigo).
 
-### 2. Correções aprovadas pelo residente (os 5 pontos)
+### 1. Correções aprovadas pelo residente (os 5 pontos)
 1. **A-13 reescrito:** Tabela 1 e Figura 6 em 1920×1080, Figura 5 em 800×600; a contradição entre a Tabela 1 e a Figura 5; a correção anotada; como verificar.
 2. **`scripts/secao4.py`:** a Figura 5 passou a ser gerada em 800×600, nas mesmas 29 faixas do artigo (de 10 a 480.000 px), em barras; a Figura 6 continua em 1920×1080. Os textos do relatório foram ajustados.
 3. **Novo `scripts/verificar_a13.py`**, que reúne as três evidências de forma reproduzível: a Tabela 1 em seis escalas e na resolução original, com a faixa exata de escalas; a Figura 5 barra a barra; os eixos das Figuras 5 e 6 em relação à maior área possível. Gera `results/secao4/verificacao_a13.md` e `.json` e a figura `results/secao4/figuras/a13_figura5_escalas.png`, com o recorte do PDF, se disponível. As alturas das barras do artigo foram lidas a olho no PDF; isso está declarado no script.
@@ -444,3 +441,21 @@ A primeira execução mostrou o batch 8 com o dobro da velocidade do 4. O log re
 1. Decisões a aprovar pelo residente: D-09, D-10, D-11, D-21, D-22 e D-28 (configuração do treino), D-16 (modo offline) e D-20 (UIQM).
 2. Onde treinar (D-18): GPU do CEIA, alugada ou a 4060 Ti local (cerca de 10 h para os dois treinos, com batch 6).
 3. Os 2 treinos do YOLO11x, seguindo o README, e depois `predict.py` e `evaluate.py`.
+
+## 2026-11-10
+
+### 1. Revisão dos documentos com o residente
+- **Figura 3 × Figura 7:** cada linha da matriz da Figura 7 (diagonal + fora da diagonal + FN) reproduz exatamente a contagem do RUOD-R da Figura 3 nas 10 classes; cada coluna (diagonal + fora da diagonal + FP) reproduz a do RUOD. Isso confirma a leitura dos rótulos da Figura 3 (soma de 263.270) e indica que o total impresso no centro dela (263.279) é erro de digitação.
+- **A-02:** a tabela passou a separar o total impresso na Figura 3 (263.279) da soma das classes (263.270); a diferença dos arquivos publicados em relação à figura passou a ser dada como 291, e não 282, igual à soma das diferenças por classe.
+- **`VALORES_DO_ARTIGO.md`:** entraram os valores fora da diagonal da Figura 7 por classe (soma de 441) e a conferência com a Figura 3. As Tabelas 1 e 8 ganharam notas: a legenda diz 800×600, mas a Tabela 1 só se reproduz em 1920×1080, e a escala da Tabela 8 não pode ser verificada (A-13).
+- **A-07:** passou a explicar as 17 caixas descartadas no treino (13 degeneradas e 4 inteiramente fora da imagem) e as 4 do teste (3 + 1, esta numa imagem removida pelo filtro de mais de 100 caixas).
+
+### 2. Relatório da Seção IV com os dois totais da Figura 3
+O resumo de `results/secao4/secao4.md` só comparava os arquivos com o total impresso na Figura 3. Em `scripts/secao4.py`, a linha foi renomeada para "Figura 3, total impresso" (263.279, diferença de 282) e ganhou uma linha "Figura 3, soma das classes" (263.270, diferença de 291), calculada a partir das contagens por classe.
+
+```bash
+# [assistente]
+.venv/bin/python scripts/secao4.py    # cerca de 8 s
+```
+
+Em relação à versão de 07/11, o relatório mudou só nessa linha e na data de geração; o `secao4.json` só na data. As figuras, o CSV da Figura 7 e o subconjunto pareado saíram idênticos byte a byte.

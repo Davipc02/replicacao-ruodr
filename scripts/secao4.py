@@ -46,7 +46,7 @@ THRESHOLDS = [round(0.5 + 0.05 * k, 2) for k in range(11)]  # 0,50 ... 1,00
 # Valores do artigo (docs/VALORES_DO_ARTIGO.md)
 P = {
     "total_texto": {"O": 74903, "N": 263263},
-    "total_fig3": {"O": 74904, "N": 263279},
+    "total_fig3": {"O": 74904, "N": 263279},  # impresso no centro; as classes de N somam 263.270 (A-02)
     "tab1": {"O": (522, 15757, 58624), "N": (73601, 86632, 103030)},
     "fig3": {"O": [7626, 11292, 7411, 8118, 13091, 8883, 6390, 5328, 4120, 2645],
              "N": [13069, 19799, 29194, 12763, 108960, 48636, 7091, 5664, 4198, 13896]},
@@ -401,7 +401,8 @@ def report(R, total):
     rows = [
         row("Total de caixas O (texto)", P["total_texto"]["O"], total["O"]),
         row("Total de caixas N (texto)", P["total_texto"]["N"], total["N"]),
-        row("Total de caixas N (Figura 3)", P["total_fig3"]["N"], total["N"]),
+        row("Total de caixas N (Figura 3, total impresso)", P["total_fig3"]["N"], total["N"]),
+        row("Total de caixas N (Figura 3, soma das classes)", sum(P["fig3"]["N"]), total["N"]),
         row("Tab. 1: total O (sem caixas de área zero)", P["total_texto"]["O"], T1["O"]["total"]),
         row("Tab. 1: total N (sem caixas de área zero)", P["total_texto"]["N"], T1["N"]["total"]),
         row("Tab. 1: pequenos O (1920×1080)", P["tab1"]["O"][0], T1["O"]["small"]),

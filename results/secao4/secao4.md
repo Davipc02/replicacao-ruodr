@@ -1,6 +1,6 @@
 # Seção IV replicada: reportado × replicado
 
-Gerado em 2026-11-07T13:48:59 por `scripts/secao4.py`. Pareamento: guloso por IoU decrescente, IoU >= 0,5 (D-26).
+Gerado em 2026-11-10T11:00:57 por `scripts/secao4.py`. Pareamento: guloso por IoU decrescente, IoU >= 0,5 (D-26).
 Arquivos de anotação: ver `results/verificacao/`. As diferenças de contagem herdam o achado A-02 (os arquivos publicados têm 298 caixas de N a mais do que o texto do artigo).
 
 ## Resumo
@@ -9,7 +9,8 @@ Arquivos de anotação: ver `results/verificacao/`. As diferenças de contagem h
 |---|---|---|---|---|
 | Total de caixas O (texto) | 74.903 | 74.904 | 1 | 0,00% |
 | Total de caixas N (texto) | 263.263 | 263.561 | 298 | 0,11% |
-| Total de caixas N (Figura 3) | 263.279 | 263.561 | 282 | 0,11% |
+| Total de caixas N (Figura 3, total impresso) | 263.279 | 263.561 | 282 | 0,11% |
+| Total de caixas N (Figura 3, soma das classes) | 263.270 | 263.561 | 291 | 0,11% |
 | Tab. 1: total O (sem caixas de área zero) | 74.903 | 74.903 | 0 | 0,00% |
 | Tab. 1: total N (sem caixas de área zero) | 263.263 | 263.540 | 277 | 0,11% |
 | Tab. 1: pequenos O (1920×1080) | 522 | 522 | 0 | 0,00% |
