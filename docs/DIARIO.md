@@ -459,3 +459,11 @@ O resumo de `results/secao4/secao4.md` só comparava os arquivos com o total imp
 ```
 
 Em relação à versão de 07/11, o relatório mudou só nessa linha e na data de geração; o `secao4.json` só na data. As figuras, o CSV da Figura 7 e o subconjunto pareado saíram idênticos byte a byte.
+
+### 3. Decisões de treino aprovadas
+O residente aprovou as decisões que estavam como "proposta": D-09 (`imgsz=640`), D-10 (`close_mosaic=10`), D-11 (`seed=0`, `deterministic=True`), D-16 (`YOLO_OFFLINE=1`), D-20 (UIQM do FUnIE-GAN, com 256×256 como variante principal), D-21 (SGD e taxa de aprendizado em cosseno), D-22 (batch 16 quando couber, senão o maior possível, com `nbs=64`) e D-28 (treino sem validação por época). Status alterado para "adotada (10/11/2026)". Com isso, a configuração dos treinos (`configs/treino_yolo11x.yaml`) está fechada. Fica pendente só a D-18 (onde treinar), que o residente ainda está avaliando.
+
+### Próximos passos
+1. Onde treinar (D-18): GPU do CEIA, alugada (24 GB ou mais, para o batch 16) ou a 4060 Ti local (cerca de 10 h para os dois treinos, com batch 6).
+2. Os 2 treinos do YOLO11x, seguindo o README, conferindo o `batch_efetivo` no `manifesto.json`.
+3. `predict.py` e `evaluate.py`; comparação com o artigo nas Tabelas 4 a 9.
