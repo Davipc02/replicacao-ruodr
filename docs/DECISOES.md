@@ -58,6 +58,6 @@ Valores do artigo: `yolo11x.pt` (COCO), 50 épocas, batch 16, SGD (momentum 0,93
 | ID | Decisão | Status | Justificativa |
 |---|---|---|---|
 | D-04 | Downloads e instalações feitos pelo próprio residente, com comandos fornecidos | adotada | Controle sobre o que entra na máquina (espaço em disco limitado). |
-| D-16 | Scripts definem `YOLO_OFFLINE=1` | adotada (10/11/2026) | Desliga a telemetria do Ultralytics (`sync: true` na configuração) e downloads automáticos, sem alterar a configuração global do usuário. |
+| D-16 | Scripts definem `YOLO_OFFLINE=1` | adotada (10/11/2026) | Desliga a telemetria do Ultralytics (`sync: true` na configuração) e downloads automáticos, sem alterar a configuração global do usuário. **Ressalva (10/11/2026):** a fonte `Arial.ttf` ainda é baixada numa máquina nova, porque esse download não consulta o modo offline; não afeta o treino (diário, 10/11, entrada 6). |
 | D-24 | Ambiente fixado: Python 3.12 (uv), `ultralytics==8.4.202`, `torch==2.15.0+cu132`; versões em `requirements-lock.txt` | adotada | Reprodutibilidade; a mesma versão do Ultralytics deve ser usada na GPU do treino. |
 | D-25 | Código, configurações, documentos e resultados pequenos versionados com git em `replicacao-ruodr/`; dados, ambiente, pesos e saídas grandes fora do git (`.gitignore`) | adotada | O histórico do git complementa este registro. |

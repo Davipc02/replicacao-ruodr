@@ -79,7 +79,7 @@ def main() -> None:
     modelo = Path(args.modelo)
     modelo_str = str(modelo.resolve()) if modelo.exists() else args.modelo  # .yaml empacotado no Ultralytics
     nome = args.nome or f"yolo11x_{args.dominio}"
-    projeto = ROOT / "runs"
+    projeto = Path(cfg.pop("project", ROOT / "runs"))  # project=... pode vir nos extras (ex.: Google Drive no Colab)
 
     manifesto = {
         "dominio": args.dominio, "dados": str(data), "modelo": modelo_str, "config": str(args.config),

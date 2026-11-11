@@ -21,6 +21,12 @@ Notação: **O** = anotações originais do RUOD; **N** = anotações novas do R
 - **Verificação:** contagem de `annotations` nos JSONs (versão do repositório no commit `988939f`, de 19/04/2026).
 - **A diferença de 1 caixa no RUOD está explicada (06/11/2026):** o texto (74.903) não conta a caixa da imagem com EXIF (A-05), que fica fora da imagem e é descartada quando os autores recortam as caixas e tiram as de área zero. Essa mesma regra reproduz exatamente a Tabela 1 do RUOD (A-13). No RUOD-R, a mesma regra tira 21 caixas (263.540), e ainda sobram 277 a mais que o texto.
 - **Por classe (05/11/2026):** no RUOD original, os arquivos batem com a Figura 3 em todas as classes. No RUOD-R, as caixas a mais estão espalhadas por 9 das 10 classes: corals +138, fish +42, holothurian +32, diver +24, starfish +19, echinus +13, scallop +13, cuttlefish +9, jellyfish +1, turtle 0 (soma: 291). Isso reforça a hipótese (1), uma revisão geral posterior. Fonte: `results/verificacao/verificacao_dados.md`, seção 3.
+- **Histórico do repositório (11/11/2026):** não há versão anterior publicada.
+  - O repositório no GitHub tem 9 commits, 1 branch (`main`) e nenhuma release.
+  - Os arquivos de anotação (RUOD-R, Filtered RUOD-R e RUOD) entraram todos no commit inicial (`fcda8ce`, 15/04/2026) e nunca foram alterados; os commits seguintes só mexem no README e em figuras.
+  - Segundo o próprio artigo, ele foi recebido em 16/03/2026, aceito em 10/04/2026 e publicado em 17/04/2026. As estatísticas foram calculadas antes da submissão, e o repositório só foi criado depois do aceite. Isso é compatível com a hipótese (1).
+  - Conclusão: a versão exata das anotações usada nas estatísticas do artigo não está disponível. Também não dá para saber quais caixas mudaram (só o saldo por classe), nem se os modelos do artigo foram treinados com essa versão ou com a publicada.
+  - Verificação: `gh api repos/RSSL-MTU/RUOD-R/commits`, com e sem o filtro `path=` em cada arquivo de anotação. A cópia local (`data/raw/RUOD-R`) é rasa, com só o último commit, e por isso não mostra o histórico.
 - **Tratamento:** usar os arquivos publicados, a única versão disponível (D-01). A tabela "reportado × replicado" da Seção IV (`results/secao4/secao4.md`, criada em 06/11/2026) compara os arquivos com o total do texto e com os dois da Figura 3 (o impresso e a soma das classes, incluída em 10/11/2026).
 
 ## A-03. Instâncias removidas pelo filtro de mais de 100 caixas no teste do RUOD-R

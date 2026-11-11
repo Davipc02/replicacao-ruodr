@@ -485,7 +485,75 @@ O residente aprovou as decisões que estavam como "proposta": D-09 (`imgsz=640`)
 
 As pastas `runs/teste_sp_com` e `runs/teste_sp_sem` ficam fora do git.
 
+### 5. Estudo do aluguel de GPU no Vast.ai (D-18)
+**Por quê:** o residente pediu para avaliar a viabilidade de alugar uma GPU no Vast.ai (`https://vast.ai`).
+
+**Como funciona** (documentação do Vast.ai, consultada em 10/11/2026):
+- É um mercado: donos de máquinas (comunidade ou datacenters) anunciam GPUs e definem o preço.
+- **Tipos de aluguel:**
+  - sob demanda: preço fixo, sem interrupção;
+  - interruptível: lance mais barato, mas pode ser pausado;
+  - reservado: desconto por compromisso longo.
+- **Cobrança:** créditos pré-pagos, por cartão (Stripe) ou cripto.
+  - A GPU é cobrada por segundo enquanto a instância roda.
+  - O disco é cobrado enquanto a instância existir, mesmo parada; a cobrança só termina quando a instância é destruída.
+  - A rede é cobrada por byte transferido.
+  - Créditos não gastos podem ser reembolsados a pedido, exceto os comprados com cripto.
+- **Disco:** o tamanho é fixado na criação e não pode ser mudado depois.
+- **Acesso:** por SSH como root (`ssh -p <porta> root@<ip>`), que já abre uma sessão `tmux`; a chave pública é cadastrada na conta.
+
+**Preços** (API pública de busca, `https://console.vast.ai/api/v0/bundles/`, 10/11/2026; sob demanda, 1 GPU, máquinas verificadas). A coluna "mais barata com os filtros" exige CUDA máximo ≥ 13.2 (o mesmo PyTorch 2.15+cu132 do ambiente local), disco ≥ 60 GB, ≥ 8 núcleos de CPU e confiabilidade ≥ 0,98:
+
+| GPU | Memória | Ofertas | Mediana (US$/h) | Mais barata com os filtros (US$/h) |
+|---|---:|---:|---:|---:|
+| RTX 3090 | 24 GB | 23 | 0,26 | 0,22 |
+| RTX 4090 | 24 GB | 43 | 0,50 | 0,37 |
+| RTX 5090 | 32 GB | 48 | 0,82 | 0,62 |
+| RTX A6000 | 48 GB | 9 | 0,40 | 0,40 |
+| L40S | 48 GB | 4 | 0,80 | 0,80 |
+
+**Carregador de dados (medido na CPU local, sem GPU):** o carregador de treino do Ultralytics, com a configuração do treino (mosaico, sem cache), entrega 484 imagens/s com 8 processos e 564 com 11, contra 28 imagens/s no treino na 4060 Ti. O gargalo local é a GPU, e uma GPU mais rápida deve acelerar o treino desde que a máquina tenha uns 8 núcleos ou mais. Script de medição usado só nesta verificação, fora do repositório.
+
+**Estimativa de custo dos 2 treinos** (não medida). A velocidade foi estimada pela proporção das especificações em relação à 4060 Ti: cerca de 2× na 3090, 3× na 4090 e 4× na 5090. Foram somadas cerca de 1,25 h de montagem do ambiente, dos dados e do benchmark e de cópia de volta.
+
+| GPU | Treinos | Total | Custo (GPU + disco + rede) |
+|---|---:|---:|---:|
+| RTX 3090 | ≈ 4,9 h | ≈ 6,1 h | ≈ US$ 1,50 |
+| RTX 4090 | ≈ 3,2 h | ≈ 4,5 h | ≈ US$ 2,40 |
+| RTX 5090 | ≈ 2,4 h | ≈ 3,7 h | ≈ US$ 2,40 |
+
+Conclusão: alugar é viável e barato, e permite usar o batch 16 do artigo. A velocidade real deve ser medida com `scripts/benchmark_gpu.py --batches 16` logo depois de alugar. A D-18 continua pendente, com o residente.
+
+### 6. Simulação de uma máquina nova, antes de alugar
+**Por quê:** o residente quer evitar gastar créditos com problemas descobertos só depois do aluguel. O assistente simulou localmente uma máquina nova: um treino curto com a pasta de configuração do Ultralytics vazia (`YOLO_CONFIG_DIR`), sem os arquivos que já estavam em cache no computador local.
+```bash
+# [assistente]
+YOLO_CONFIG_DIR=<pasta vazia> .venv/bin/python scripts/train.py --dominio O --modelo weights/yolo11n.pt --epochs 1 --fraction 0.02 --nome maquina_nova project=<rascunho>
+```
+**Resultados:**
+- **Defeito corrigido no `scripts/train.py`:** um `project=...` passado como argumento extra causava erro ("multiple values for keyword argument 'project'"), porque o script já passava `project` ao Ultralytics. A instrução do README para o Colab (`project=/content/drive/...`) teria falhado. Agora o `project` dos extras substitui o padrão `runs/`.
+- **O modo offline (D-16) não impede todos os downloads:** o `YOLO_OFFLINE=1` só faz o Ultralytics se considerar sem internet (`is_online()`), o que desliga a telemetria e a instalação automática de pacotes. Numa máquina nova, ele ainda baixa a fonte `Arial.ttf` (de `ultralytics.com`) no início do treino. É só uma fonte para desenhos e não afeta o treino, mas exige internet na primeira execução.
+- **O teste de AMP não baixa nada:** no Ultralytics 8.4.202, ele monta um modelo a partir do `.yaml` empacotado. Resultado: "checks passed".
+- O treino gravou `args.yaml`, `results.csv`, `manifesto.json`, `last.pt` e `epoch0.pt` normalmente.
+
 ### Próximos passos
 1. Onde treinar (D-18): GPU do CEIA, alugada (24 GB ou mais, para o batch 16) ou a 4060 Ti local (cerca de 10 h para os dois treinos, com batch 6).
 2. Os 2 treinos do YOLO11x, seguindo o README, conferindo o `batch_efetivo` no `manifesto.json`.
 3. `predict.py` e `evaluate.py`; comparação com o artigo nas Tabelas 4 a 9.
+
+## 2026-11-11
+
+### 1. Histórico do repositório dos autores (A-02)
+**Por quê:** o residente perguntou se o repositório dos autores não guarda, em algum ponto do histórico, a versão exata das anotações usada no artigo. A cópia local é rasa (só o último commit), então o histórico foi consultado pela API do GitHub, só leitura:
+```bash
+# [assistente]
+git -C data/raw/RUOD-R rev-parse --is-shallow-repository      # true
+gh api "repos/RSSL-MTU/RUOD-R/commits?per_page=100"           # 9 commits, de 15/04 a 20/04/2026
+gh api -X GET repos/RSSL-MTU/RUOD-R/commits -f path="Annotations/RUOD-R/COCO/instances_train.json"   # só fcda8ce
+gh api repos/RSSL-MTU/RUOD-R/branches; gh api repos/RSSL-MTU/RUOD-R/releases                       # main; nenhuma
+```
+**Resultado:**
+- Os arquivos de anotação entraram todos no commit inicial (`fcda8ce`, 15/04/2026) e nunca foram alterados.
+- Não há outra branch nem release.
+- O artigo foi recebido em 16/03/2026, aceito em 10/04 e publicado em 17/04. O repositório foi criado entre o aceite e a publicação.
+- Portanto, a versão exata das anotações usada nas estatísticas do artigo não está disponível publicamente, e a replicação usa a única versão publicada (D-01). Registrado no A-02.
