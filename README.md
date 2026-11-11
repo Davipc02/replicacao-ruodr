@@ -110,50 +110,12 @@ Medido com `scripts/benchmark_gpu.py` (YOLO11x, 640 px, AMP, mesma configuraçã
 - **Para usar o batch 16 do artigo:** a memória cresce cerca de 1,07 GB por imagem do batch, então o batch 16 precisa
   de uns 17 a 18 GB. Use uma GPU de **24 GB ou mais**: RTX 3090 ou 4090, RTX A5000, A6000 ou L40S (48 GB), A100.
   A L4 (24 GB) cabe, mas é mais lenta.
-- **Tempo em outras GPUs:** rode o benchmark nelas (passo 4 abaixo). Estimativa não medida: uma RTX 4090 ou uma A100
+- **Tempo em outras GPUs:** rode o `scripts/benchmark_gpu.py` nelas. Estimativa não medida: uma RTX 4090 ou uma A100
   deve fazer cada treino em 1,5 a 2,5 h.
 - **Plano B, sem GPU externa:** na 4060 Ti local, com `--batch 6`, cerca de 5 h por treino (10 h para os dois). O
   único desvio é o BatchNorm calculado com 6 imagens em vez de 16 (D-22); registre no diário.
 - **Atenção (A-16):** se o batch não couber na GPU, o Ultralytics 8.4 reduz o batch pela metade sozinho e continua. O
   `train.py` avisa no fim e registra o `batch_efetivo` no `manifesto.json`. Confira sempre.
-
-### Passo a passo numa máquina remota (servidor do CEIA, GPU alugada ou Colab)
-
-1. Clonar este repositório (privado: autentique com `gh auth login` ou use um token de acesso) e entrar na pasta.
-2. Montar o ambiente (seção 1) e os dados (seção 2). Baixar as imagens direto na máquina remota costuma ser mais
-   rápido do que enviá-las do computador local.
-3. Baixar os pesos pré-treinados no COCO (114,6 MB):
-   ```bash
-   mkdir -p weights && curl -L -o weights/yolo11x.pt https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11x.pt
-   ```
-4. (Opcional, 3 minutos) Medir a GPU e confirmar que o batch 16 cabe:
-   ```bash
-   .venv/bin/python scripts/benchmark_gpu.py --batches 16
-   ```
-5. Rodar os dois treinos em sequência, numa sessão que não morra se a conexão cair (`tmux` ou `nohup`):
-   ```bash
-   nohup sh -c ".venv/bin/python scripts/train.py --dominio O --modelo weights/yolo11x.pt && .venv/bin/python scripts/train.py --dominio N --modelo weights/yolo11x.pt" > treinos.log 2>&1 &
-   ```
-   Se o batch 16 não couber, acrescente `--batch 8` aos dois comandos. Com `nbs=64`, o Ultralytics acumula
-   gradientes e o passo do otimizador continua vendo 64 imagens; só muda a estatística do BatchNorm (D-22). Registre
-   a mudança no diário.
-6. Se o treino parar no meio, retome do último checkpoint (o `last.pt` é salvo a cada época):
-   ```bash
-   YOLO_OFFLINE=1 .venv/bin/yolo train resume model=runs/yolo11x_O/weights/last.pt
-   ```
-7. Trazer de volta, para cada treino, `runs/yolo11x_<O|N>/` inteira (cerca de 1,4 GB cada: `weights/last.pt`, as
-   cópias intermediárias `weights/epoch0/10/20/30/40.pt` (D-29, cerca de 228 MB cada), `results.csv`, `args.yaml`
-   e `manifesto.json`). Com `scp` ou `rsync`:
-   ```bash
-   rsync -av usuario@maquina:caminho/replicacao-ruodr/runs/yolo11x_O runs/
-   ```
-   O `manifesto.json` registra GPU, versões, commit do código, argumentos e duração; copie os dados relevantes para
-   o diário.
-
-**No Colab:** monte o Google Drive e passe `project=/content/drive/MyDrive/ruodr_runs` como argumento extra do
-`train.py` (por exemplo, `... --dominio O --modelo weights/yolo11x.pt project=/content/drive/MyDrive/ruodr_runs`).
-Assim o `last.pt` sobrevive a uma desconexão. Mantenha as imagens no disco local da máquina (`/content`), nunca no
-Drive, que é lento para leitura.
 
 ## 5. Avaliação (Tabelas 4 a 9)
 
