@@ -28,7 +28,13 @@ tamanho() { stat -c %s "$1" 2>/dev/null || echo 0; }
 T0=$(date +%s)
 echo "Início: $(date '+%d/%m/%Y %H:%M:%S') em $(hostname)"
 
-etapa "1/8 GPU, driver e disco"
+etapa "1/8 Código, GPU, driver e disco"
+# Copiado com rsync, o repositório pertence ao usuário da máquina local; rodando como root, o git o recusa ("dubious
+# ownership"), a etapa 5 falharia e o manifesto dos treinos ficaria sem o commit. Autoriza esta pasta.
+git rev-parse HEAD >/dev/null 2>&1 || git config --global --add safe.directory "$(pwd)"
+git rev-parse HEAD >/dev/null 2>&1 || falha "o git não reconhece o repositório em $(pwd)"
+[ -z "$(git status --porcelain --untracked-files=no)" ] || falha "o código tem alterações não commitadas (git status)"
+echo "Código no commit $(git log --oneline -1)"
 command -v nvidia-smi >/dev/null || falha "nvidia-smi não encontrado: a máquina não tem GPU NVIDIA visível"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
 # A versão máxima de CUDA aparece no cabeçalho do nvidia-smi, mas o formato muda entre versões do driver (no driver

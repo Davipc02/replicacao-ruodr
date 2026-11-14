@@ -633,3 +633,44 @@ O aviso do template sobre o Jupyter por HTTPS direto, que pedia instalar um cert
 - **Sem paradas em silêncio:** qualquer falha inesperada agora mostra a linha do script em que aconteceu (`trap ... ERR`).
 
 Testada isoladamente, a etapa 1 se comporta como esperado em três cenários: o `nvidia-smi` real (lê 13.2 e segue); um `nvidia-smi` simulado que não mostra a versão e termina com erro (avisa e segue); e um driver antigo simulado, com CUDA 12.4 (para, com a mensagem de erro).
+
+### 4. Preparação da máquina alugada
+**Envio do código:** com o `rsync` do roteiro (passo 3), o código chegou no commit `008aea1`.
+
+**Problema de dono dos arquivos:** o `rsync -a` manteve como dono dos arquivos o usuário da máquina local, e na máquina alugada a sessão é de `root`. O git recusou o repositório ("dubious ownership"). Sem correção, a etapa 5 falharia e o `manifesto.json` dos treinos ficaria sem o commit. O residente autorizou a pasta manualmente:
+```bash
+# [residente, na máquina alugada]
+git config --global --add safe.directory /workspace/replicacao-ruodr
+git -C /workspace/replicacao-ruodr log --oneline -1      # 008aea1
+git -C /workspace/replicacao-ruodr status --short        # vazio: código sem alterações
+cd /workspace/replicacao-ruodr && bash scripts/preparar_maquina.sh
+```
+Na máquina local, o roteiro passou a usar `rsync --no-owner --no-group`, e o script passou a autorizar a pasta sozinho e a parar se houver alterações não commitadas. Essas mudanças só foram commitadas depois dos treinos: a máquina alugada rodou o `008aea1` com a autorização manual.
+
+**Resultado (`runs/preparar_maquina.log`, máquina pronta em 9 minutos):**
+- **Driver:** CUDA máximo 13.4.
+- **Ambiente:** Python 3.12.15 (o venv foi criado a partir do interpretador do template, `/venv/main/bin/python3.12`; na máquina local, a versão é a 3.12.13), torch 2.15.0+cu132, ultralytics 8.4.202, PyTorch usando a GPU.
+- **Anotações:** RUOD-R no commit `988939f`.
+- **Imagens:** idênticas às da máquina local (impressão digital `e3a3d994bbe3ca2155b33db9b63e6660`).
+- **Relatórios:** iguais aos versionados.
+- **Pesos:** sha256 do `yolo11x.pt` = `7bc158aa95c0ebfdd87f70f01653c1131b93e92522dbe15c228bcd742e773a24`.
+- **Benchmark com batch 16:** coube. Foram 0,18 s por iteração, **89,4 imagens/s** e 15,89 GB de pico de memória, com estimativa de **1,52 h por treino**. É 3,1 vezes a velocidade da 4060 Ti (28,5 imagens/s), em linha com a estimativa de 3× do estudo de 10/11. O treino usa o batch 16 do artigo, sem o desvio da D-22.
+
+### 5. Treino O (rótulos originais do RUOD)
+```bash
+# [residente, na máquina alugada]
+bash scripts/rodar_treinos.sh
+```
+- **Duração:** de 20:25 a 22:02 (1,611 h), com ~115 s por época. O treino N começou em seguida, às 22:02.
+- **Manifesto:** batch pedido e efetivo de 16, sem reduções, com pico de 16,8 GB de memória da GPU. Código no commit `008aea1`, sem alterações não commitadas; fora do git, só os relatórios do benchmark da 4090.
+- **Perdas:** nas épocas 3 e 4, as perdas sobem, quando a taxa de aprendizado atinge o máximo depois do aquecimento de 3 épocas; daí em diante, caem de forma contínua. Na época 50, foram `box_loss` 0,747, `cls_loss` 0,389 e `dfl_loss` 0,991.
+- **Validação final do próprio Ultralytics** (só como checagem, não comparável com o artigo): todas as 4.200 imagens, rótulos O, sem o filtro de mais de 100 caixas, `conf` 0,001. Deu P 0,867, R 0,830, mAP50 0,881 e mAP50-95 0,659. O artigo dá mAP50 de 0,861 e mAP50-95 de 0,630 no O→O, com outro protocolo; a P e a R do Ultralytics são calculadas de outro modo (A-10). Nada foi decidido com base nesses números.
+- **Cópia para a máquina local:** feita enquanto o treino N rodava. Na máquina alugada, foram gerados checksums dos 10 arquivos; na máquina local, todos conferiram (`sha256sum -c checksums_O.sha256`). A pasta tem 1,3 GB, com o `last.pt`, o `best.pt` e as cópias das épocas 1, 11, 21, 31 e 41.
+
+### 6. Treino N (rótulos do RUOD-R) e cópia dos resultados
+- **Duração:** de 22:02 a 23:40, no relógio da máquina alugada, que aparentemente está em UTC (1,633 h). Foram ~116 s por época, praticamente a mesma velocidade do treino O. A hipótese levantada durante o treino, de que as caixas a mais do RUOD-R deixariam o N bem mais lento, não se confirmou. O atraso percebido veio da diferença de fuso entre o log e o relógio local.
+- **Manifesto:** batch pedido e efetivo de 16, sem reduções, sem retomada, código no commit `008aea1` sem alterações.
+- **Memória:** o pico foi de **23,86 GB**, contra 16,8 GB no treino O, provavelmente por causa das imagens densas do RUOD-R. É perto do limite da 4090; uma GPU de 24 GB é o mínimo para o batch 16 nas anotações N. O benchmark, feito só com as anotações O, estimava 15,9 GB.
+- **Perdas na época 50:** `box_loss` 0,999, `cls_loss` 0,619 e `dfl_loss` 1,003. São mais altas que as do O, o esperado com mais objetos, menores e mais difíceis por imagem.
+- **Validação final do próprio Ultralytics** (só como checagem): todas as 4.200 imagens, rótulos N (60.478 caixas), sem o filtro de mais de 100 caixas, `conf` 0,001. Deu P 0,806, R 0,768, mAP50 0,802 e mAP50-95 0,588. O artigo dá, no N→N, mAP50 de 0,786 e mAP50-95 de 0,584, com outro protocolo. Nada foi decidido com base nesses números.
+- **Cópia:** na máquina alugada, checksums dos arquivos do treino N; na máquina local, todos conferiram. Também vieram `runs/treinos.log`, `runs/preparar_maquina.log` e o relatório do benchmark da 4090 (`results/benchmark/benchmark_nvidia_geforce_rtx_4090.md` e `.json`).

@@ -1,0 +1,20 @@
+{
+ "gerado_em": "2026-11-14T20:21:04",
+ "gpu": "NVIDIA GeForce RTX 4090",
+ "memoria_gpu_gb": 25.336807424,
+ "modelo": "yolo11x.yaml",
+ "imgsz": 640,
+ "amp": true,
+ "deterministic": true,
+ "resultados": [
+  {
+   "batch": 16,
+   "cabe": true,
+   "s_por_iteracao": 0.1789725794806145,
+   "imagens_por_s": 89.39916967410667,
+   "memoria_pico_gb": 15.894315008,
+   "estimativa_treino_completo_h": 1.5225097907205054,
+   "iteracoes_medidas": 50
+  }
+ ]
+}

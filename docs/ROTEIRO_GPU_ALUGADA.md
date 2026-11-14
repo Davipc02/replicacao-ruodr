@@ -55,8 +55,10 @@ queda, conecte de novo e rode `tmux attach`. Para sair sem encerrar nada, feche 
 
 **[local]** Envia o repositório (código, documentos e histórico do git), sem dados, ambiente, pesos e predições:
 ```bash
-rsync -av -e "ssh -p PORTA" --exclude .venv --exclude data --exclude runs --exclude weights --exclude predicoes /home/davipc/workspace/ArtigosResid/replicacao-ruodr root@ENDERECO:/workspace/
+rsync -av --no-owner --no-group -e "ssh -p PORTA" --exclude .venv --exclude data --exclude runs --exclude weights --exclude predicoes /home/davipc/workspace/ArtigosResid/replicacao-ruodr root@ENDERECO:/workspace/
 ```
+O `--no-owner --no-group` faz os arquivos pertencerem ao `root` da máquina. Sem ele, o git recusa o repositório
+("dubious ownership"); o script de preparação também autoriza a pasta, por segurança.
 
 ## 4. Preparar a máquina
 
