@@ -557,3 +557,61 @@ gh api repos/RSSL-MTU/RUOD-R/branches; gh api repos/RSSL-MTU/RUOD-R/releases    
 - Não há outra branch nem release.
 - O artigo foi recebido em 16/03/2026, aceito em 10/04 e publicado em 17/04. O repositório foi criado entre o aceite e a publicação.
 - Portanto, a versão exata das anotações usada nas estatísticas do artigo não está disponível publicamente, e a replicação usa a única versão publicada (D-01). Registrado no A-02.
+
+## 2026-11-14
+
+### 1. Escolha da máquina no Vast.ai
+O residente criou a conta no Vast.ai, cadastrou a chave SSH e filtrou as ofertas sob demanda de RTX 4090: disco de 60 GB, template NVIDIA CUDA (`vastai/base-image`) e confiabilidade ≥ 98,2%.
+
+**Critérios combinados:**
+- 1x RTX 4090 de 24 GB (as de 48 GB são placas modificadas);
+- CUDA máximo ≥ 13.2, exigido pelo PyTorch 2.15.0+cu132;
+- confiabilidade de 99,5% ou mais;
+- pelo menos 8 núcleos de CPU;
+- fora da China, por risco de acesso lento ou bloqueado ao GitHub.
+
+**Opção preferida nas listas vistas:** Califórnia, m:150327 (US$ 0,525/h, CUDA 13.3, 32 núcleos, confiabilidade de 99,69%). Ainda não foi alugada: o aluguel ficou para depois da preparação abaixo.
+
+### 2. Script de preparação da máquina alugada e roteiro
+**Por quê:** reduzir o tempo pago de máquina parada e o risco de erro de digitação na máquina alugada, testando tudo antes na máquina local.
+
+**Arquivos criados:**
+- `scripts/preparar_maquina.sh`: faz 8 etapas e para no primeiro problema; as etapas já feitas são puladas numa nova execução.
+  1. confere GPU, driver (CUDA ≥ 13.2) e disco;
+  2. monta o ambiente com as versões exatas;
+  3. baixa as anotações (commit `988939f`);
+  4. baixa as imagens e confere a impressão digital das 14.000 imagens (`e3a3d994bbe3ca2155b33db9b63e6660`, md5 da lista de md5 calculada na máquina local);
+  5. roda `verificar_dados.py` e `prepare_data.py` e exige relatórios iguais aos versionados;
+  6. baixa e confere o `yolo11x.pt`. O GitHub não publica checksum dele, então o script confere o tamanho (114.636.239 bytes) e se o arquivo carrega, e mostra o sha256 para o diário;
+  7. roda o benchmark com batch 16;
+  8. mostra o resumo.
+- `scripts/rodar_treinos.sh`: roda os treinos O e N em sequência, em segundo plano (`nohup`), com registro em `runs/treinos.log`. Recusa iniciar se já houver treino rodando ou se as pastas dos treinos já existirem.
+- `requirements-completo.txt`: os 61 pacotes do ambiente local com as versões exatas. O `requirements-lock.txt` fixa só os 10 principais.
+- `docs/ROTEIRO_GPU_ALUGADA.md`: o passo a passo, do aluguel até a destruição da instância, com checksums para conferir os resultados trazidos de volta.
+
+**Mudanças no `scripts/train.py`:**
+- **Nova opção `--retomar`:** continua um treino interrompido a partir do `last.pt` e ainda grava o `manifesto.json`. Retomar pelo comando `yolo train resume` não gravaria o manifesto.
+- **O manifesto passa a registrar os argumentos efetivamente usados** (num treino retomado, vêm do checkpoint) e o batch pedido segundo o próprio Ultralytics.
+- **O registro do git só conta alterações em arquivos versionados.** Arquivos novos, como o relatório do benchmark gerado na máquina alugada, passam a ser listados à parte. Antes, todo treino na máquina alugada sairia marcado como "com alterações não commitadas".
+
+**Testes** (cópia do repositório numa pasta de teste, enviada com o mesmo `rsync` do roteiro e removida no fim; dados brutos ligados por link simbólico, para não baixar de novo):
+```bash
+# [assistente]
+PULAR_PESOS=1 LOTES_BENCHMARK=4 bash scripts/preparar_maquina.sh                        # na cópia de teste
+MODELO=weights/yolo11n.pt bash scripts/rodar_treinos.sh --epochs 1 --fraction 0.01      # idem
+```
+- **`preparar_maquina.sh`:** as 8 etapas passaram.
+  - O ambiente foi montado do zero, com os 61 pacotes e o PyTorch usando a GPU. O `uv` baixou uns 20 pacotes da NVIDIA que estavam no cache sob outro índice.
+  - A impressão digital das imagens bateu.
+  - O benchmark com batch 4 repetiu o de 09/11 (28,7 imagens/s, 4,48 GB).
+  - Um ajuste foi necessário: o relatório da preparação conta os links de imagem criados (0 numa máquina já preparada, 9.800 e 4.200 numa nova), e esse campo passou a ser ignorado na comparação.
+- **`rodar_treinos.sh`:** os dois treinos rodaram em sequência, e as três recusas funcionaram (sem o modelo, segunda chamada imediata e pastas já existentes).
+  - O primeiro teste revelou um falso positivo: a busca por processos de treino casava com qualquer comando que contivesse o texto "scripts/train.py". Ela passou a procurar o Python executando o script e a conferir um arquivo com o número do processo (`runs/treinos.pid`).
+- **`--retomar`:** um treino de 4 épocas foi morto de forma abrupta (`kill -9`) depois da 2ª época e retomado da 3ª até a 4ª. O manifesto registrou `"retomado": true` e as 4 épocas do treino original, e não as 50 da configuração.
+- **Checksums:** os 12 arquivos copiados conferiram, e um arquivo alterado de propósito foi detectado.
+- **O que não foi testado localmente:** o download das imagens (3,7 GB) e dos pesos, para não baixar de novo, e o batch 16, que não cabe na 4060 Ti.
+
+### Próximos passos
+1. Commit dos arquivos novos (com aprovação do residente).
+2. Alugar a GPU e seguir `docs/ROTEIRO_GPU_ALUGADA.md`.
+3. Avaliação na GPU local (README, seção 5).

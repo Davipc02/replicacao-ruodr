@@ -8,6 +8,8 @@ montados por scripts/prepare_data.py (data/ruod.yaml ou data/ruodr.yaml) e grava
 Uso (treino completo, numa GPU com ~24 GB ou mais):
   .venv/bin/python scripts/train.py --dominio O --modelo weights/yolo11x.pt
   .venv/bin/python scripts/train.py --dominio N --modelo weights/yolo11x.pt
+Retomar um treino interrompido (usa runs/<nome>/weights/last.pt, que guarda os argumentos originais):
+  .venv/bin/python scripts/train.py --dominio O --retomar
 Teste rápido:
   .venv/bin/python scripts/train.py --dominio O --modelo weights/yolo11n.pt --epochs 1 --fraction 0.1 --nome teste_rapido_O
 Qualquer argumento do Ultralytics pode ser sobrescrito no fim: ... chave=valor (ex.: batch=8 workers=4).
@@ -45,7 +47,12 @@ def git_state() -> dict:
     def run(*a):
         return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True).stdout.strip()
 
-    return {"commit": run("rev-parse", "HEAD"), "alteracoes_nao_commitadas": bool(run("status", "--porcelain"))}
+    # Só arquivos versionados contam como alteração do código; arquivos novos (ex.: o relatório do benchmark gerado na
+    # máquina alugada) são listados à parte.
+    novos = [linha[3:] for linha in run("status", "--porcelain").splitlines() if linha.startswith("??")]
+    return {"commit": run("rev-parse", "HEAD"),
+            "alteracoes_nao_commitadas": bool(run("status", "--porcelain", "--untracked-files=no")),
+            "arquivos_nao_versionados": novos}
 
 
 def main() -> None:
@@ -58,6 +65,7 @@ def main() -> None:
     ap.add_argument("--batch", type=int)
     ap.add_argument("--fraction", type=float, help="fração do treino usada (teste rápido)")
     ap.add_argument("--device", default=None)
+    ap.add_argument("--retomar", action="store_true", help="retoma o treino interrompido em runs/<nome>/weights/last.pt")
     ap.add_argument("extras", nargs="*", help="outros argumentos do Ultralytics, no formato chave=valor")
     args = ap.parse_args()
 
@@ -80,10 +88,15 @@ def main() -> None:
     modelo_str = str(modelo.resolve()) if modelo.exists() else args.modelo  # .yaml empacotado no Ultralytics
     nome = args.nome or f"yolo11x_{args.dominio}"
     projeto = Path(cfg.pop("project", ROOT / "runs"))  # project=... pode vir nos extras (ex.: Google Drive no Colab)
+    if args.retomar:
+        ultimo = projeto / nome / "weights" / "last.pt"
+        if not ultimo.exists():
+            raise SystemExit(f"{ultimo} não existe: não há treino interrompido para retomar")
+        modelo_str = str(ultimo)
 
     manifesto = {
         "dominio": args.dominio, "dados": str(data), "modelo": modelo_str, "config": str(args.config),
-        "argumentos_ultralytics": cfg, "inicio": dt.datetime.now().isoformat(timespec="seconds"),
+        "retomado": args.retomar, "inicio": dt.datetime.now().isoformat(timespec="seconds"),
         "git": git_state(),
         "versoes": {"ultralytics": ultralytics.__version__, "torch": torch.__version__,
                     "cuda": torch.version.cuda, "python": platform.python_version()},
@@ -92,15 +105,20 @@ def main() -> None:
     print(f"Treinando {modelo_str} em {data} → {projeto / nome}")
     t0 = time.time()
     model = YOLO(modelo_str)
-    model.train(data=str(data), project=str(projeto), name=nome, exist_ok=False, **cfg)
+    if args.retomar:
+        model.train(resume=True)
+    else:
+        model.train(data=str(data), project=str(projeto), name=nome, exist_ok=False, **cfg)
     save_dir = Path(model.trainer.save_dir)
+    # Argumentos efetivamente usados (num treino retomado, vêm do last.pt, não da config atual)
+    manifesto["argumentos_ultralytics"] = {k: getattr(model.trainer.args, k, v) for k, v in cfg.items()}
     # O Ultralytics 8.4 reduz o batch pela metade sozinho se faltar memória na primeira época (A-16), e o args.yaml
     # continua com o valor pedido. O batch efetivo fica registrado aqui.
-    efetivo = int(model.trainer.batch_size)
-    manifesto |= {"batch_pedido": cfg.get("batch"), "batch_efetivo": efetivo,
+    pedido, efetivo = int(model.trainer.args.batch), int(model.trainer.batch_size)
+    manifesto |= {"batch_pedido": pedido, "batch_efetivo": efetivo,
                   "reducoes_por_falta_de_memoria": int(getattr(model.trainer, "_oom_retries", 0))}
-    if efetivo != cfg.get("batch"):
-        print(f"\n*** ATENÇÃO: o batch pedido foi {cfg.get('batch')}, mas o Ultralytics reduziu para {efetivo} por falta de "
+    if efetivo != pedido:
+        print(f"\n*** ATENÇÃO: o batch pedido foi {pedido}, mas o Ultralytics reduziu para {efetivo} por falta de "
               "memória. Registre no diário (D-22). ***\n")
     manifesto |= {"fim": dt.datetime.now().isoformat(timespec="seconds"), "duracao_h": round((time.time() - t0) / 3600, 3),
                   "pasta": str(save_dir),
