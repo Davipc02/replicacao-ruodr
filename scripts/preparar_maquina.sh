@@ -7,7 +7,8 @@
 # Cada etapa é pulada se já estiver feita; depois de uma falha, basta rodar de novo. Registro em runs/preparar_maquina.log.
 # Variáveis opcionais (usadas nos testes locais): LOTES_BENCHMARK (padrão "16"), PULAR_PESOS=1, PULAR_BENCHMARK=1.
 
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo; echo "ERRO: um comando falhou na linha $LINENO de scripts/preparar_maquina.sh (veja a saída acima)" >&2' ERR
 cd "$(dirname "$0")/.."
 mkdir -p runs
 exec > >(tee -a runs/preparar_maquina.log) 2>&1
@@ -30,10 +31,17 @@ echo "Início: $(date '+%d/%m/%Y %H:%M:%S') em $(hostname)"
 etapa "1/8 GPU, driver e disco"
 command -v nvidia-smi >/dev/null || falha "nvidia-smi não encontrado: a máquina não tem GPU NVIDIA visível"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
-CUDA_DRIVER=$(nvidia-smi | grep -o "CUDA Version: [0-9.]*" | awk '{print $3}')
-echo "CUDA máximo do driver: $CUDA_DRIVER (mínimo exigido: $CUDA_MIN)"
-[ "$(printf '%s\n%s\n' "$CUDA_MIN" "$CUDA_DRIVER" | sort -V | head -1)" = "$CUDA_MIN" ] \
-  || falha "o driver só suporta CUDA $CUDA_DRIVER; o PyTorch do projeto precisa de $CUDA_MIN ou mais"
+# A versão máxima de CUDA aparece no cabeçalho do nvidia-smi, mas o formato muda entre versões do driver (no driver
+# 615 a leitura antiga falhou). Se não der para ler, a etapa 2 confere de qualquer forma, usando a GPU com o PyTorch.
+CUDA_DRIVER=$( { nvidia-smi 2>/dev/null; nvidia-smi -q 2>/dev/null; } \
+  | grep -i -o -E "CUDA[A-Za-z ]*Version *: *[0-9]+\.[0-9]+" | head -1 | grep -o -E "[0-9]+\.[0-9]+$" || true)
+if [ -z "$CUDA_DRIVER" ]; then
+  echo "Versão de CUDA do driver não encontrada no nvidia-smi; a etapa 2 confere usando a GPU com o PyTorch."
+else
+  echo "CUDA máximo do driver: $CUDA_DRIVER (mínimo exigido: $CUDA_MIN)"
+  [ "$(printf '%s\n%s\n' "$CUDA_MIN" "$CUDA_DRIVER" | sort -V | head -1)" = "$CUDA_MIN" ] \
+    || falha "o driver só suporta CUDA $CUDA_DRIVER; o PyTorch do projeto precisa de $CUDA_MIN ou mais"
+fi
 LIVRE_GB=$(df --output=avail -BG . | tail -1 | tr -dc 0-9)
 echo "Disco livre: ${LIVRE_GB} GB | CPU: $(nproc) núcleos | RAM: $(free -g | awk '/^Mem/{print $2}') GB"
 [ "$LIVRE_GB" -ge 25 ] || falha "pouco disco livre (${LIVRE_GB} GB); são necessários uns 25 GB"

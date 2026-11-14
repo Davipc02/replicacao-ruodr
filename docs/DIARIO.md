@@ -615,3 +615,21 @@ MODELO=weights/yolo11n.pt bash scripts/rodar_treinos.sh --epochs 1 --fraction 0.
 1. Commit dos arquivos novos (com aprovação do residente).
 2. Alugar a GPU e seguir `docs/ROTEIRO_GPU_ALUGADA.md`.
 3. Avaliação na GPU local (README, seção 5).
+
+### 3. Aluguel da máquina e correção na etapa 1 do script
+A Califórnia (m:150327) foi alugada por outra pessoa antes da decisão. O residente alugou então a **Oregon, m:71063**:
+- host 24953, instância 60690210;
+- 1x RTX 4090 de 24 GB, driver 615.71.09, CUDA máximo 13.4;
+- EPYC 7642 com 24 núcleos, 64 GB de RAM, disco de 60 GB;
+- confiabilidade de 99,91%;
+- US$ 0,444/h (GPU e disco), mais US$ 12,29/TB de internet.
+
+O aviso do template sobre o Jupyter por HTTPS direto, que pedia instalar um certificado raiz no navegador, foi ignorado, porque o acesso é só por SSH.
+
+**Problema:** na primeira execução, o `preparar_maquina.sh` parou em silêncio logo depois de mostrar a GPU. A leitura da versão de CUDA no cabeçalho do `nvidia-smi`, testada só com o driver local (595), não funcionou com o driver 615, e o modo estrito do bash (`set -e`, `pipefail`) encerrou o script antes da mensagem de erro prevista.
+
+**Correção:**
+- **Leitura tolerante:** a versão é procurada no `nvidia-smi` e no `nvidia-smi -q`, em mais de um formato. Se não for encontrada, o script segue, porque a etapa 2 confere a GPU usando o PyTorch.
+- **Sem paradas em silêncio:** qualquer falha inesperada agora mostra a linha do script em que aconteceu (`trap ... ERR`).
+
+Testada isoladamente, a etapa 1 se comporta como esperado em três cenários: o `nvidia-smi` real (lê 13.2 e segue); um `nvidia-smi` simulado que não mostra a versão e termina com erro (avisa e segue); e um driver antigo simulado, com CUDA 12.4 (para, com a mensagem de erro).
