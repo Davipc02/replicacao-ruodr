@@ -163,7 +163,13 @@ Notação: **O** = anotações originais do RUOD; **N** = anotações novas do R
   - `scripts/verificar_a13.py` gera `results/secao4/verificacao_a13.md`, com as três evidências, e a figura comparativa `results/secao4/figuras/a13_figura5_escalas.png` (recorte da Figura 5 do PDF ao lado da reconstrução nas duas escalas).
   - Também dá para refazer a Tabela 1 com o código dos próprios autores (`anno_utils.coco.resize.resize_annotations` com `to_size=(1920, 1080)`, `clamp=True` e `drop_tiny=1e-9`), sem usar o código desta replicação.
   - No PDF, basta ver onde terminam os eixos das Figuras 5 e 6.
-- **O que continua incerto:** por que a Tabela 1 foi calculada em outra escala, e qual escala a Tabela 8 (mesma legenda) usou. Só os autores podem responder.
+- **Tabela 8 (15/11/2026, com os modelos treinados):** foi calculada em **800×600**, como diz a legenda. Comparando o mAP50-95 por tamanho replicado nas três escalas com os 6 valores do artigo (O→O e N→N; pequenos, médios e grandes):
+  - em 800×600, o erro médio é de 0,021, e se reproduzem as duas tendências claras: pequenos caem e médios sobem de O→O para N→N. Nos grandes, o artigo varia +0,006 e a replicação −0,001: praticamente estáveis nos dois;
+  - na resolução original, o erro médio é de 0,027, mas a tendência dos pequenos se inverte (sobem), e ela é a principal conclusão da tabela;
+  - em 1920×1080, o erro médio é de 0,114, longe do artigo.
+
+  Fonte: `results/avaliacao/yolo11x/avaliacao.md`. Ou seja, a Tabela 1 e a Tabela 8 usam escalas diferentes, apesar da mesma legenda.
+- **O que continua incerto:** por que a Tabela 1 foi calculada em outra escala. Só os autores podem responder.
 - **Consequências:**
   - A Seção IV replicada usa, em cada resultado, a escala do artigo: Tabela 1 e Figura 6 em 1920×1080, Figura 5 em 800×600. A Tabela 1 também é mostrada em 800×600.
   - As Tabelas 8 e 9 serão calculadas em 800×600 (principal: o método declarado e o usado na Figura 5), em 1920×1080 e na resolução original (D-15).
@@ -202,6 +208,29 @@ Notação: **O** = anotações originais do RUOD; **N** = anotações novas do R
   - O `train.py` registra no `manifesto.json` o `batch_pedido`, o `batch_efetivo` e o número de reduções, e avisa no fim se eles diferirem.
   - O `benchmark_gpu.py` marca esse caso como "não cabe".
   - O README orienta conferir o manifesto (D-22).
+
+## A-17. O mAP reproduz o artigo; a precisão replicada é mais alta e o recall do artigo fica mais próximo do valor global
+
+- **Contexto:** avaliação dos dois YOLO11x treinados (15/11/2026, `results/avaliacao/yolo11x/avaliacao.md`), com o protocolo da D-14: IoU 0,5, todas as detecções com confiança ≥ 0,05, média por classe e, entre parênteses, o valor global.
+- **mAP:** reproduz o artigo. O mAP50 fica a até 0,004 do artigo em O→O, N→N e N→O, e a 0,037 abaixo em O→N. O mAP50-95 fica de 0,005 a 0,018 acima, e 0,011 abaixo em O→N. O nosso avaliador confere com o do Ultralytics (mAP50-95 a até 0,001).
+- **Precisão:** a replicada é mais alta em todos os cenários.
+
+  | Cenário | Artigo | Média por classe | Global |
+  |---|---:|---:|---:|
+  | O→O | 0,559 | 0,685 | 0,649 |
+  | N→N | 0,269 | 0,522 | 0,322 |
+  | N→O | 0,131 | 0,390 | 0,163 |
+  | O→N | 0,656 | 0,769 | 0,748 |
+
+  O valor global fica mais perto do artigo, mas ainda acima.
+- **Recall:** nos 4 cenários, o **valor global** fica a até 0,01 do artigo (0,906, 0,864, 0,927 e 0,495, contra 0,898, 0,854, 0,925 e 0,504). A média por classe se afasta mais, chegando a 0,625 contra 0,504 em O→N. Isso sugere que o "mean recall" do artigo pode ter sido calculado de forma global, mas é só um indício.
+- **Taxa de virada (Tabela 7):** 48,7%, contra 38,1% no artigo. É coerente com a precisão mais alta: com menos detecções erradas de baixa confiança, uma fração maior dos falsos positivos é de objetos reais. A relação do A-10 vale nos dois casos: no artigo, 0,727 previsto contra 0,725; na replicação, 0,820 previsto contra 0,819 medido. As conclusões da Tabela 7 se mantêm: o mAP50 sobe (de 0,861 para 0,900 no artigo; de 0,859 para 0,897 na replicação) e o mAP50-95 cai um pouco (de 0,630 para 0,621; de 0,648 para 0,642).
+- **Hipóteses (não verificadas):**
+  1. o modelo replicado gera menos detecções erradas de baixa confiança. As causas possíveis são a aleatoriedade do treino e diferenças de versão do Ultralytics; o artigo não informa a versão;
+  2. o cálculo de P e R a partir do COCOeval considera até 100 detecções por classe por imagem, o que pode cortar detecções em imagens densas e elevar um pouco a precisão;
+  3. a forma da média usada pelo artigo (por classe ou global).
+- **Consequência:** as conclusões do artigo baseadas em precisão e recall são comparadas pela **tendência**, não pelo valor. Todas as tendências se reproduzem: a precisão cai muito com o modelo N; o recall em O→N é o mais baixo; o O\* aumenta a precisão e o mAP50.
+- **Tratamento:** D-14 mantida. O valor global continua relatado ao lado da média por classe.
 
 ## Nota: o modo offline impediu uma instalação automática
 

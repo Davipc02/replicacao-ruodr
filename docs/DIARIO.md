@@ -674,3 +674,58 @@ bash scripts/rodar_treinos.sh
 - **Perdas na época 50:** `box_loss` 0,999, `cls_loss` 0,619 e `dfl_loss` 1,003. São mais altas que as do O, o esperado com mais objetos, menores e mais difíceis por imagem.
 - **Validação final do próprio Ultralytics** (só como checagem): todas as 4.200 imagens, rótulos N (60.478 caixas), sem o filtro de mais de 100 caixas, `conf` 0,001. Deu P 0,806, R 0,768, mAP50 0,802 e mAP50-95 0,588. O artigo dá, no N→N, mAP50 de 0,786 e mAP50-95 de 0,584, com outro protocolo. Nada foi decidido com base nesses números.
 - **Cópia:** na máquina alugada, checksums dos arquivos do treino N; na máquina local, todos conferiram. Também vieram `runs/treinos.log`, `runs/preparar_maquina.log` e o relatório do benchmark da 4090 (`results/benchmark/benchmark_nvidia_geforce_rtx_4090.md` e `.json`).
+
+### 7. Encerramento do aluguel
+O residente destruiu a instância (Destroy) depois de conferir as cópias, e fez o push dos commits `008aea1` e `d04e367`. Na página de cobrança do Vast.ai, o gasto corrente ficou em US$ 0,00/h, sem nenhuma instância ativa.
+
+**Custo total do aluguel: US$ 1,81**, para a preparação da máquina e os dois treinos completos com o batch 16 do artigo, em cerca de 3,8 h de instância. O painel avisa que a atividade recente pode aparecer com atraso, então o valor pode subir alguns centavos de transferência. Saldo restante na conta: US$ 13,17.
+
+### Próximos passos
+1. Predições dos dois modelos na GPU local (`scripts/predict.py`) e avaliação (`scripts/evaluate.py`), gerando as Tabelas 4 a 9 em `results/avaliacao/yolo11x/`.
+2. Análise "artigo × replicado" e registro dos resultados.
+3. Curva de aprendizado com as cópias intermediárias (D-29), se houver tempo.
+4. Cópia de segurança de `runs/yolo11x_O` e `runs/yolo11x_N`, que não vão para o git.
+
+## 2026-11-15
+
+### 1. Avaliação dos dois modelos (Tabelas 4 a 9)
+```bash
+# [assistente, GPU local]
+.venv/bin/python scripts/predict.py --pesos runs/yolo11x_O/weights/last.pt --saida results/avaliacao/yolo11x/predicoes/O.json   # 228 s
+.venv/bin/python scripts/predict.py --pesos runs/yolo11x_N/weights/last.pt --saida results/avaliacao/yolo11x/predicoes/N.json   # 232 s
+.venv/bin/python scripts/evaluate.py --pred-O results/avaliacao/yolo11x/predicoes/O.json --pred-N results/avaliacao/yolo11x/predicoes/N.json --saida results/avaliacao/yolo11x
+```
+Registro completo em `runs/avaliacao_yolo11x.log` (fora do git). O modelo O gerou 31.817 detecções (confiança ≥ 0,05) nas 4.200 imagens de teste; o modelo N, 159.385. O tempo total foi de 10 minutos. As predições ficam fora do git; o relatório é `results/avaliacao/yolo11x/avaliacao.md` (e `.json`).
+
+**Conferência do avaliador:** o mAP50-95 do nosso avaliador (COCOeval) coincide com o mAP interno do Ultralytics, nos mesmos testes filtrados, a até 0,001 nos 4 cenários (0,648/0,649, 0,593/0,594, 0,535/0,535 e 0,431/0,431). O mAP50 difere de 0,002 a 0,005, pela forma de interpolar a curva e de limitar as detecções.
+
+**Tabelas 4 e 6 (mAP):** o artigo se reproduz.
+
+| Cenário | mAP50 artigo | mAP50 replicado | mAP50-95 artigo | mAP50-95 replicado |
+|---|---:|---:|---:|---:|
+| O→O | 0,861 | 0,859 | 0,630 | 0,648 |
+| N→N | 0,786 | 0,790 | 0,584 | 0,593 |
+| N→O | 0,759 | 0,756 | 0,530 | 0,535 |
+| O→N | 0,632 | 0,595 | 0,442 | 0,431 |
+
+A queda de O→O para N→N em mAP50-95 é de 4,6 pontos no artigo e de 5,5 na replicação.
+
+**Precisão, recall e taxa de virada:** as tendências se reproduzem, mas os valores diferem; o detalhe está no novo achado **A-17**.
+- **Precisão:** a replicada é mais alta em todos os cenários.
+- **Recall:** o valor global fica a até 0,01 do artigo nos 4 cenários.
+- **Taxa de virada (Tabela 7):** 48,7%, contra 38,1%. É coerente com a precisão mais alta (a relação do A-10 vale: 0,820 previsto contra 0,819 medido).
+- **Efeito do O\*:** o mesmo do artigo. O mAP50 vai de 0,859 para 0,897 (artigo: de 0,861 para 0,900), e o mAP50-95, de 0,648 para 0,642 (artigo: de 0,630 para 0,621).
+
+**Tabela 5 (subconjunto pareado, 1.164 imagens de teste, contra 1.187 no artigo):** O→O' 0,693 e N→N' 0,699, contra 0,684 e 0,693 no artigo. O N→N' fica ligeiramente acima do O→O' nos dois casos.
+
+**Tabela 8 (mAP50-95 por tamanho):** a escala de 800×600 é a que reproduz o artigo, com erro médio de 0,021 e as tendências dos pequenos (caem) e dos médios (sobem). Os valores replicados ficam de 0,01 a 0,035 acima, como o mAP geral. Em 1920×1080, o erro médio é de 0,114; na resolução original, de 0,027, mas com a tendência dos pequenos invertida. Isso resolve a questão em aberto no A-13: a Tabela 8 foi calculada em 800×600, ao contrário da Tabela 1.
+
+**Tabela 9 (mAP de pequenos nas 30% piores imagens pelo UIQM):** o artigo dá 0,277 em O→O↓ e 0,280 em N→N↓. A replicação, na variante principal (UIQM em 256×256, tamanhos em 800×600), dá 0,263 e 0,326. A direção se reproduz em todas as 6 variantes: o N→N↓ fica acima do O→O↓. Os valores não são comparáveis, porque o subconjunto de imagens é outro (A-14).
+
+**Resumo:** com o protocolo documentado, a replicação reproduz o mAP e todas as conclusões qualitativas do artigo para o YOLOv11. As diferenças de valor estão concentradas na precisão (A-17) e na Tabela 9 (A-14).
+
+### Próximos passos
+1. Commit dos resultados e dos documentos (com aprovação do residente).
+2. Curva de aprendizado com as cópias intermediárias (D-29), se houver tempo.
+3. Cópia de segurança de `runs/yolo11x_O` e `runs/yolo11x_N`.
+4. Atualizar o README (estado da replicação e a seção da GPU alugada).
