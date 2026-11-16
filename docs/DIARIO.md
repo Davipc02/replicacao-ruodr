@@ -740,3 +740,190 @@ A queda de O→O para N→N em mAP50-95 é de 4,6 pontos no artigo e de 5,5 na r
   - memória mínima corrigida para 24 GB (o treino N chegou a 23,9 GB);
   - escala da Tabela 8 e A-17 nos pontos de atenção.
 - **Cópia de segurança (residente):** pasta `~/backup_modelos_ruodr`, com 219 MB. Tem os dois `last.pt` e o `manifesto.json`, o `args.yaml` e o `results.csv` de cada treino, mais `checksums.sha256`. O assistente conferiu os checksums e que os dois `last.pt` são idênticos aos originais. Ela vai para o Google Drive, numa pasta privada. As pastas completas (`runs/yolo11x_O` e `runs/yolo11x_N`, com as cópias intermediárias da D-29) continuam só no disco local.
+
+## 2026-11-16
+
+### 1. Viabilidade de novos detectores: os outros três do artigo e modelos fora dele
+**Por quê:** com o YOLOv11 concluído, o residente quer decidir se inclui mais um detector. Na análise entram os outros três do artigo (Faster R-CNN, RetinaNet e DynYOLO) e também modelos que o artigo não testou, mas que podem ir muito bem em imagens subaquáticas e em objetos pequenos. A análise começou em 15/11 e terminou hoje. Nada foi instalado nem baixado, e o código e os resultados do YOLOv11 não foram alterados.
+
+**Documento:** [ANALISE_SEGUNDO_DETECTOR.md](ANALISE_SEGUNDO_DETECTOR.md), com:
+- a configuração de cada detector do artigo;
+- o estado do código, o ambiente, o custo, a fidelidade e o reaproveitamento do pipeline para cada candidato;
+- os resultados publicados no RUOD;
+- as opções com custo e a recomendação.
+
+**Verificações** (todas só de leitura):
+```bash
+# [assistente]
+pdftotext ../Busca3/RUOD-R_A_High-Fidelity_Re-Annotated_Benchmark_for_Underwater_Object_Detection.pdf <rascunho>/ruodr.txt   # Seções V-A, V-B e VII
+gh api repos/facebookresearch/detectron2/commits                      # último commit 247691a, 27/10/2026; última versão v0.6 (2021)
+gh api repos/facebookresearch/detectron2/contents/<arquivo>           # setup.py, MODEL_ZOO.md, configs 3x, layers/roi_align.py, layers/nms.py, model_zoo/model_zoo.py
+curl -sI https://dl.fbaipublicfiles.com/detectron2/COCO-Detection/faster_rcnn_R_50_FPN_3x/137849458/model_final_280758.pkl   # 200, 167.266.879 bytes
+curl -sI https://dl.fbaipublicfiles.com/detectron2/COCO-Detection/retinanet_R_50_FPN_3x/190397829/model_final_5bd44e.pkl    # 200, 152.130.221 bytes
+gh api repos/chenjie04/Dynamic-YOLO/contents/<arquivo>                # README, configs/dynamic_yolo/*.py, ops_dcnv3/*; issues 1, 4, 6 e 7
+grep -n "scalar_type(" .venv/lib/python3.12/site-packages/torch/include/torch/headeronly/core/Dispatch.h   # a macro só aceita ScalarType
+docker info | grep -i runtimes                                        # só runc: sem runtime da NVIDIA
+grep -n "stride_val" .venv/lib/python3.12/site-packages/ultralytics/utils/tal.py                         # STAL do YOLO26
+curl -sIL https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26x.pt                       # 200, 118.667.365 bytes
+gh api repos/<dono>/<repositório>                                     # rf-detr, D-FINE, DEIM, DEIMv2, RT-DETR, U-DECN, UODReview, AMSP-UOD/Spatial Residual: licença e último commit
+```
+Também foram consultados os artigos de Wang et al. (arXiv 2311.18814), Awad et al. (arXiv 2411.14626, do mesmo grupo do RUOD-R), U-DECN (arXiv 2408.05780) e a documentação do YOLO26 e do RF-DETR.
+
+**Principais resultados:**
+- **Faster R-CNN e RetinaNet (Detectron2):**
+  - código mantido; configurações 3x e pesos do COCO ainda no ar;
+  - não precisam de compilação CUDA (ROIAlign e NMS vêm do `torchvision`), só de `gcc`, ausente na máquina local;
+  - as 270.000 iterações do artigo equivalem a 441 épocas no RUOD (A-18), cerca de 41 a 63 h por treino numa 4090 (estimado);
+  - o RetinaNet com batch 16 não deve caber em 24 GB.
+- **DynYOLO:**
+  - o DCNv3 **não compila** no torch 2.15: a macro de despacho de tipos não aceita mais o `.type()` que o código usa;
+  - o MMDetection está sem manutenção desde 2024;
+  - o repositório não tem licença;
+  - exigiria uma pilha antiga em Docker, e o Docker local não tem o runtime da NVIDIA.
+- **Modelos fora do artigo:**
+  - Os subaquáticos com resultado publicado no RUOD ficam abaixo do YOLO11x replicado (64,8): U-DECN com 58,1, e os da UODReview até 54,2. Eles também exigem pilhas antigas.
+  - O **YOLO26x** já é suportado pelo Ultralytics do projeto e traz atribuição de rótulos voltada para objetos pequenos (STAL, confirmada no código).
+  - O **RF-DETR-L** (DETR com DINOv2, Apache-2.0, mantido) é o mais forte em transferência para conjuntos variados (RF100-VL).
+
+**Recomendação:** em etapas, cada uma aprovada pelo residente:
+1. YOLO26x (US$ 2 a 4);
+2. Faster R-CNN com cronograma reduzido (US$ 4 a 7);
+3. RF-DETR-L (US$ 3 a 10).
+
+Juntos, os três permitem comparar três tipos de atribuição de rótulos nos mesmos dados e com o mesmo protocolo. É o fator que o próprio artigo usa para explicar as diferenças entre detectores.
+
+**Registros:**
+- propostas D-30 a D-33 em [DECISOES.md](DECISOES.md);
+- achado A-18 (ambiguidades da Seção V-A);
+- configuração dos outros detectores em [VALORES_DO_ARTIGO.md](VALORES_DO_ARTIGO.md).
+
+### 2. Escopo reduzido: só o YOLO26x
+**Decisão do residente:** até o fim da residência, há tempo para no máximo mais um modelo, e talvez nem isso. Entra só o YOLO26x; os demais ficam de lado por enquanto.
+
+**Registro em [DECISOES.md](DECISOES.md):**
+- nova situação "adiada" (avaliada, fora do escopo atual por falta de tempo, pode ser retomada);
+- D-30 e D-31 (Faster R-CNN e interpretação do LR): **adiadas**;
+- D-32: **adotada só para o YOLO26x**; o RF-DETR-L fica adiado;
+- D-33 (mesma receita e mesmo protocolo do YOLO11x): continua **proposta**, agora só para o YOLO26x;
+- novas propostas que a decisão gerou:
+  - **D-34:** adaptações dos scripts com os padrões do YOLO11x mantidos. Hoje, `rodar_treinos.sh`, `preparar_maquina.sh`, `benchmark_gpu.py` e o título do `evaluate.py` têm o YOLO11x fixo; um benchmark do YOLO26x sobrescreveria o relatório versionado do YOLO11x;
+  - **D-35:** GPU de 32 GB ou mais (RTX 5090), porque o treino N do YOLO11x já chegou a 23,9 GB em 24 GB.
+
+O A-18 continua valendo, porque descreve o artigo, independentemente de os outros detectores serem treinados.
+
+### 3. Decisões aprovadas e adaptações dos scripts para o YOLO26x (D-34)
+**Aprovação do residente:** D-33, D-34 e D-35 passam a **adotadas**. A D-18 ("onde treinar") passa a **adotada**, com a data de 14/11, quando o YOLO11x foi treinado na RTX 4090 alugada; até então ela ainda aparecia como "pendente".
+
+**Adaptações (D-34).** Em todas, o comportamento padrão continua o do YOLO11x:
+- `scripts/rodar_treinos.sh`: variável `NOME` (padrão `yolo11x`) para as pastas `runs/<NOME>_O` e `runs/<NOME>_N`, passada ao `train.py` como `--nome`.
+- `scripts/preparar_maquina.sh`: variável `NOME` (padrão `yolo11x`), que escolhe os pesos (endereço e tamanho de `yolo11x.pt` ou `yolo26x.pt`) e o modelo do benchmark. Um nome desconhecido é recusado.
+- `scripts/benchmark_gpu.py`: com outro modelo, o relatório se chama `benchmark_<gpu>_<modelo>`, sem sobrescrever os do YOLO11x.
+- `scripts/evaluate.py`: opção `--modelo` (padrão `YOLOv11`), usada só no título e nos rótulos do relatório. Com outro modelo, uma nota avisa que as colunas "artigo" são do YOLOv11, só como referência. O `avaliacao.json` não muda.
+- Novo `scripts/comparar_modelos.py`: compara dois `avaliacao.json` no mesmo protocolo, com o modelo de referência, o novo e a diferença. Também mostra o artigo (YOLOv11) e uma seção com a variação de O→O para N→N de cada modelo, no geral, no subconjunto pareado, por tamanho e nas imagens de pior qualidade, que é a pergunta da extensão.
+- `docs/ROTEIRO_GPU_ALUGADA.md`: nova seção para o YOLO26x. `README.md`: o script novo na estrutura.
+
+**Verificações:**
+```bash
+# [assistente]
+bash -n scripts/rodar_treinos.sh && bash -n scripts/preparar_maquina.sh
+.venv/bin/python scripts/evaluate.py --pred-O results/avaliacao/yolo11x/predicoes/O.json --pred-N results/avaliacao/yolo11x/predicoes/N.json --saida <rascunho>/reaval_yolo11x
+cd scripts && ../.venv/bin/python comparar_modelos.py --base ../results/avaliacao/yolo11x/avaliacao.json --novo <rascunho>/reaval_yolo11x/avaliacao.json --nome-novo "YOLO11x (cópia)" --saida <rascunho>/comparacao_teste
+# na cópia de teste (fora do repositório, removida no fim):
+NOME=yolo99 bash scripts/preparar_maquina.sh
+NOME=yolo26x PULAR_PESOS=1 PULAR_BENCHMARK=1 bash scripts/preparar_maquina.sh
+NOME=teste26 MODELO=weights/yolo11n.pt bash scripts/rodar_treinos.sh --epochs 1 --fraction 0.01    # e de novo, para a recusa
+bash scripts/rodar_treinos.sh                                                                        # sem pesos
+MODELO=weights/yolo11n.pt bash scripts/rodar_treinos.sh --epochs 1 --fraction 0.01                  # padrão
+```
+- **Avaliação do YOLO11x gerada de novo com o `evaluate.py` alterado:**
+  - `avaliacao.md`: idêntico ao versionado, exceto a linha da data;
+  - `avaliacao.json`: idêntico, sem o campo `gerado_em`.
+
+  Os resultados do YOLO11x não mudam.
+- **`comparar_modelos.py`:** com o YOLO11x contra ele mesmo, todas as diferenças dão 0,000. O relatório com `--modelo YOLO26x` sai com o título e os rótulos certos (teste de formatação, com os números do YOLO11x).
+- **Cópia de teste:** como em 14/11, uma cópia do repositório, com um commit de teste feito só nela. Os registros reais da máquina alugada (`runs/treinos.log`, `runs/preparar_maquina.log`) não foram tocados. Ela ficou em `/home`: a primeira tentativa, em `/tmp`, parou na checagem de disco (16 GB livres, mínimo de 25), como deveria.
+  - `preparar_maquina.sh` com `NOME=yolo99`: recusado ("NOME=yolo99 desconhecido").
+  - Com `NOME=yolo26x`: etapas 1 a 5 normais, etapa 6 anunciando o `yolo26x.pt` de 118,7 MB e o resumo indicando `NOME=yolo26x bash scripts/rodar_treinos.sh`. Os pesos e o benchmark foram pulados, para não baixar nada.
+  - `rodar_treinos.sh` com `NOME=teste26`: criou `runs/teste26_O` e `runs/teste26_N`, e a segunda chamada foi recusada.
+  - Sem `NOME`: recusou a falta do `weights/yolo11x.pt` e, com o `yolo11n.pt`, criou `runs/yolo11x_O` e `runs/yolo11x_N`, como antes.
+- **O YOLO26 grava outras perdas:** `box_loss`, `cls_loss` e `l1_loss`, em vez da `dfl_loss`, porque não usa a DFL (`reg_max: 1`; `ultralytics/utils/loss.py`). Anotado no roteiro.
+
+**Benchmark do YOLO26x na 4060 Ti (D-35):**
+```bash
+# [assistente]
+.venv/bin/python scripts/benchmark_gpu.py --modelo yolo26x.yaml --batches 4 6 8
+```
+O teste de AMP do Ultralytics 8.4.202 monta um YOLO26n a partir do `.yaml`, sem baixar pesos.
+
+| Batch | YOLO11x (09/11): imagens/s | YOLO11x: pico (GB) | YOLO26x: imagens/s | YOLO26x: pico (GB) |
+|---|---:|---:|---:|---:|
+| 4 | 28,5 | 4,48 | 26,2 | 4,88 |
+| 6 | 28,3 | 6,61 | 26,2 | 7,21 |
+| 8 | não cabe | — | não cabe | — |
+
+- **Resultados:** o YOLO26x usa cerca de **9% mais memória** e é cerca de **8% mais lento**: estimativa de 5,2 h por treino na 4060 Ti, contra 4,8 h do YOLO11x.
+- **Consequência:** aplicando os 9% aos picos medidos na 4090 (16,8 GB no treino O e 23,9 GB no N), o treino N do YOLO26x ficaria em torno de 26 GB, acima dos 24 GB da 4090. Isso confirma a D-35 (GPU de 32 GB ou mais). O treino O caberia (cerca de 18 GB).
+- Relatório em `results/benchmark/benchmark_nvidia_geforce_rtx_4060_ti_yolo26x.md` (e `.json`); os do YOLO11x não mudaram.
+
+### 4. Pesos do YOLO26x e testes locais com eles
+**Download (residente):** `weights/yolo26x.pt`, da release `v8.4.0` do `ultralytics/assets`.
+- **Tamanho:** 118.667.365 bytes, o esperado.
+- **sha256:** `9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92`.
+- **Conteúdo:** carrega no Ultralytics 8.4.202, com 80 classes do COCO e 58.993.368 parâmetros. Foi salvo pelo Ultralytics 8.3.222 em 30/12/2025.
+
+**Etapa 6 do `preparar_maquina.sh`**, numa cópia de teste, removida no fim:
+```bash
+# [assistente]
+NOME=yolo26x PULAR_BENCHMARK=1 bash scripts/preparar_maquina.sh
+```
+O tamanho conferiu, e nada foi baixado. Os pesos carregaram, e o sha256 mostrado é o mesmo de cima. Os pesos foram copiados para a cópia, e não ligados por link: o script mede o tamanho com `stat`, que num link daria o tamanho do próprio link. Ele então tentaria baixar de novo, gravando por cima do arquivo real.
+
+**Teste rápido** (1 época, 2% dos dados, batch 4; pastas `runs/teste_yolo26x_O` e `_N`, fora do git):
+```bash
+# [assistente]
+.venv/bin/python scripts/train.py --dominio O --modelo weights/yolo26x.pt --epochs 1 --fraction 0.02 --batch 4 --nome teste_yolo26x_O   # e N
+.venv/bin/python scripts/predict.py --pesos runs/teste_yolo26x_O/weights/last.pt --limite 50 --saida <rascunho>/O.json                  # e N
+.venv/bin/python scripts/predict.py --pesos runs/teste_yolo26x_O/weights/last.pt --limite 50 --conf 0.001 --iou 0.7 --saida <rascunho>/nms_0.7.json   # e --iou 0.3
+```
+- **Pesos e receita:**
+  - 1.080 de 1.092 camadas vieram dos pesos do COCO; as 12 restantes são as que dependem do número de classes, recriadas para 10;
+  - o otimizador é o da D-33: SGD, LR 0,01, momentum 0,937, weight decay 5×10⁻⁴;
+  - `nms=None` (NMS externo) nos argumentos do treino.
+- **Perdas no `results.csv`:** `box_loss`, `cls_loss` e `l1_loss`.
+- **Validação final do treino N:** mostra o aviso de `max_det` do A-15, como no YOLO11x; ela não é usada.
+- **O NMS está ativo:**
+  - com confiança 0,001, o NMS 0,7 deu 15.000 detecções em 50 imagens (o teto de 300 por imagem), e o NMS 0,3 deu 14.785;
+  - num modelo sem NMS, o limiar não faria diferença;
+  - isso confirma que o YOLO26x é avaliado como o YOLO11x (D-33).
+- **Com confiança 0,05**, saiu 1 detecção em 50 imagens: as 49 iterações caem inteiras no aquecimento do LR, e a camada nova de classes ainda não aprendeu. Por isso foi feito também um teste curto, em que o modelo aprende alguma coisa.
+
+**Teste curto** (5 épocas, 10% dos dados, batch 4; `runs/teste_curto_yolo26x_O` e `_N`), como o do YOLO11n em 09/11:
+```bash
+# [assistente]
+.venv/bin/python scripts/train.py --dominio O --modelo weights/yolo26x.pt --epochs 5 --fraction 0.1 --batch 4 --nome teste_curto_yolo26x_O   # e N
+.venv/bin/python scripts/predict.py --pesos runs/teste_curto_yolo26x_O/weights/last.pt --batch 8 --saida <rascunho>/predicoes/O.json   # e N
+.venv/bin/python scripts/evaluate.py --pred-O <rascunho>/predicoes/O.json --pred-N <rascunho>/predicoes/N.json --saida <rascunho> --modelo YOLO26x
+cd scripts && ../.venv/bin/python comparar_modelos.py --base ../results/avaliacao/yolo11x/avaliacao.json --novo <rascunho>/avaliacao.json --nome-novo "YOLO26x (teste curto)" --saida <rascunho>/comparacao
+# depois: predições movidas para results/avaliacao/teste_curto_yolo26x/predicoes/ (fora do git) e avaliação gerada de novo ali
+.venv/bin/python scripts/evaluate.py --pred-O results/avaliacao/teste_curto_yolo26x/predicoes/O.json --pred-N results/avaliacao/teste_curto_yolo26x/predicoes/N.json --saida results/avaliacao/teste_curto_yolo26x --modelo YOLO26x
+```
+- **Tempo:** cerca de 5 min por treino na 4060 Ti e 3,6 min por predição nas 4.200 imagens (53.530 detecções no modelo O e 100.312 no N). A avaliação gerada de novo na pasta do repositório deu os mesmos números da primeira.
+- **O modelo aprendeu:** a `cls_loss` caiu de 5,5 para 1,3 em 5 épocas, e a validação final do treino O deu mAP50 de 0,232.
+- **Nosso avaliador × mAP interno do Ultralytics** (mesmos testes filtrados):
+
+  | Cenário | mAP50 nosso | mAP50 Ultralytics | mAP50-95 nosso | mAP50-95 Ultralytics |
+  |---|---:|---:|---:|---:|
+  | O→O | 0,227 | 0,227 | 0,121 | 0,121 |
+  | N→N | 0,195 | 0,195 | 0,122 | 0,121 |
+  | N→O | 0,217 | 0,217 | 0,112 | 0,111 |
+  | O→N | 0,179 | 0,179 | 0,107 | 0,106 |
+
+  Coincidem a até 0,001, como no teste do YOLO11n de 09/11. A exportação das predições do YOLO26, a troca de IDs, o filtro de mais de 100 caixas e o COCOeval funcionam com o modelo novo.
+- **Conferência do A-10:** precisão prevista em O\* de 0,231 e medida de 0,229.
+- **Relatórios:** o `evaluate.py --modelo YOLO26x` e o `comparar_modelos.py` rodaram com um modelo diferente do YOLO11x. O relatório fica em `results/avaliacao/teste_curto_yolo26x/` (avaliação de teste, só para conferir o pipeline; os números não dizem nada sobre o YOLO26x treinado de verdade).
+- **Observação para a avaliação real:** o teste usou `--batch 8` no `predict.py`, por segurança na 4060 Ti. Nas predições do YOLO26x de verdade, usar o padrão (16), o mesmo do YOLO11x, para manter o protocolo idêntico (D-33).
+
+### Próximos passos
+1. Commit das adaptações, dos documentos e dos relatórios (com aprovação do residente). O `preparar_maquina.sh` recusa código com alterações pendentes.
+2. Aluguel de uma RTX 5090 (ou outra GPU com 32 GB ou mais) e os dois treinos, seguindo a seção do YOLO26x no roteiro.
+3. Predições (batch 16), `evaluate.py --modelo YOLO26x` e `comparar_modelos.py` na GPU local.

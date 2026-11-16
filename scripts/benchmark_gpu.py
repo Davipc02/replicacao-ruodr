@@ -8,8 +8,10 @@ memória são as mesmas do modelo pré-treinado, e nada é baixado. Um batch que
 Estimativa do treino completo = 50 épocas × (9.800 imagens / batch) × tempo por iteração. Não inclui a validação
 final nem o tempo de inicialização (alguns minutos).
 
-Saída: results/benchmark/benchmark_<gpu>.md e .json.
+Saída: results/benchmark/benchmark_<gpu>.md e .json; com outro modelo (D-34), benchmark_<gpu>_<modelo>.md e .json,
+para não sobrescrever os do YOLO11x.
 Uso:  .venv/bin/python scripts/benchmark_gpu.py --batches 4 8 16
+      .venv/bin/python scripts/benchmark_gpu.py --modelo yolo26x.yaml --batches 4 6
 """
 
 from __future__ import annotations
@@ -81,9 +83,12 @@ def main() -> None:
            "modelo": args.modelo, "imgsz": cfg["imgsz"], "amp": cfg["amp"], "deterministic": cfg["deterministic"],
            "resultados": res}
     slug = re.sub(r"[^a-z0-9]+", "_", gpu.lower()).strip("_")
+    nome = Path(args.modelo).stem
+    if args.modelo != "yolo11x.yaml":  # D-34: os relatórios do YOLO11x continuam com o nome original
+        slug += "_" + re.sub(r"[^a-z0-9]+", "_", nome.lower()).strip("_")
     RESULTS.joinpath("benchmark").mkdir(parents=True, exist_ok=True)
     save_json(out, RESULTS / "benchmark" / f"benchmark_{slug}.json", indent=1)
-    md = [f"# Benchmark de treino do YOLO11x: {gpu} ({br(vram, 1)} GB)", "",
+    md = [f"# Benchmark de treino do {re.sub(r'^yolo', 'YOLO', nome)}: {gpu} ({br(vram, 1)} GB)", "",
           f"Gerado em {out['gerado_em']} por `scripts/benchmark_gpu.py` ({args.modelo}, imgsz {cfg['imgsz']}, AMP, "
           "mesma configuração do treino real). Estimativa = 50 épocas × 9.800 imagens, sem a validação final.", ""]
     md.append(md_table(["Batch", "Cabe?", "s por iteração", "Imagens por s", "Pico de memória (GB)",

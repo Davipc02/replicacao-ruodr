@@ -1,0 +1,34 @@
+{
+ "gerado_em": "2026-11-16T17:54:02",
+ "gpu": "NVIDIA GeForce RTX 4060 Ti",
+ "memoria_gpu_gb": 8.177975296,
+ "modelo": "yolo26x.yaml",
+ "imgsz": 640,
+ "amp": true,
+ "deterministic": true,
+ "resultados": [
+  {
+   "batch": 4,
+   "cabe": true,
+   "s_por_iteracao": 0.15254744549747556,
+   "imagens_por_s": 26.221350262244766,
+   "memoria_pico_gb": 4.880072704,
+   "estimativa_treino_completo_h": 5.190850575955766,
+   "iteracoes_medidas": 50
+  },
+  {
+   "batch": 6,
+   "cabe": true,
+   "s_por_iteracao": 0.22902151349990163,
+   "imagens_por_s": 26.198412141759675,
+   "memoria_pico_gb": 7.21420288,
+   "estimativa_treino_completo_h": 5.195395445136656,
+   "iteracoes_medidas": 50
+  },
+  {
+   "batch": 8,
+   "cabe": false,
+   "erro": "falta de memória; o Ultralytics reduziu o batch para 4"
+  }
+ ]
+}

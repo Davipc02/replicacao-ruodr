@@ -232,6 +232,16 @@ Notação: **O** = anotações originais do RUOD; **N** = anotações novas do R
 - **Consequência:** as conclusões do artigo baseadas em precisão e recall são comparadas pela **tendência**, não pelo valor. Todas as tendências se reproduzem: a precisão cai muito com o modelo N; o recall em O→N é o mais baixo; o O\* aumenta a precisão e o mAP50.
 - **Tratamento:** D-14 mantida. O valor global continua relatado ao lado da média por classe.
 
+## A-18. A configuração de treino dos outros três detectores (Seção V-A) tem pontos ambíguos
+
+- **Contexto:** levantamento de 15 e 16/11/2026 para decidir sobre novos detectores ([ANALISE_SEGUNDO_DETECTOR.md](ANALISE_SEGUNDO_DETECTOR.md)).
+- **270.000 iterações equivalem a 441 épocas no RUOD:** 270.000 × 16 / 9.800 imagens. No COCO, a mesma configuração 3x dá 37 épocas (270.000 × 16 / 117.266 imagens com anotação). Ao que tudo indica, o número de iterações veio do arquivo de configuração do Detectron2, sem ajuste ao tamanho do RUOD.
+- **LR "constante":** o artigo diz "followed by a constant base learning rate of 0.02". O arquivo 3x reduz o LR por 10 em 210.000 e em 250.000 iterações (`SOLVER.STEPS`). Não dá para saber se as quedas foram retiradas.
+- **Inicialização:** o arquivo 3x parte só do ResNet-50 do ImageNet (`MODEL.WEIGHTS`). O "COCO pre-trained weights" do artigo indica que os autores trocaram pelo modelo do model zoo treinado no COCO (inferência).
+- **Resolução:** o artigo não informa a do Faster R-CNN e a do RetinaNet; o padrão do Detectron2 é o lado menor de 640 a 800 no treino e 800 no teste, com o lado maior até 1.333.
+- **DynYOLO:** o artigo diz que os aumentos simples entram nas 15 últimas épocas; nas configurações do repositório (DUO e COCO), entram nas 20 últimas (`stage2_num_epochs = 20`). A configuração para o RUOD não foi publicada. O repositório também usa média móvel dos pesos (EMA) e precisão mista (AMP), que o artigo não menciona.
+- **Tratamento:** D-30 e D-31 (propostas). Se o DynYOLO for treinado, a diferença de épocas vira uma decisão própria.
+
 ## Nota: o modo offline impediu uma instalação automática
 
 Ao gerar predições com `save_json=True`, o Ultralytics 8.4 tentou instalar sozinho o pacote `faster-coco-eval` (aviso "requirements: AutoUpdate skipped (offline)"). O `YOLO_OFFLINE=1` dos scripts (D-16) bloqueou a instalação. Não há efeito nas predições, que são gravadas antes dessa etapa.

@@ -79,6 +79,7 @@ Imagens em que O e N têm o mesmo número de caixas, com correspondência um-par
 ## Seção V-B: protocolo de avaliação
 - Filtro: saem do teste as imagens com mais de 100 caixas. No RUOD-R são 66 imagens (15.237 instâncias; A-03); no RUOD, 1 imagem (195 instâncias).
 - Confiança mínima de 0,05. NMS do YOLOv11 de 0,7 (padrão).
+- NMS dos outros detectores, também o padrão de cada um: 0,5 no Faster R-CNN e no RetinaNet; 0,65 no DynYOLO.
 
 ## Seção VI: resultados dos detectores
 
@@ -154,3 +155,9 @@ O texto diz que esse subconjunto tem UIQM ≤ 0,095 e 7.182 anotações em O e 1
 
 ## Seção V-A: configuração de treino do YOLOv11
 YOLOv11x com pesos do COCO; 50 épocas; batch 16; SGD com momentum 0,937, weight decay 5×10⁻⁴ e lr inicial 10⁻²; warmup linear de 3 épocas, depois decaimento cosseno; aumentos padrão do YOLO (Mosaic com probabilidade 1,0, HSV, escala e translação). GPUs usadas pelos autores: NVIDIA V100 e A6000.
+
+## Seção V-A: configuração de treino dos outros detectores
+Levantada em 15/11/2026; os pontos ambíguos estão no A-18.
+- **Faster R-CNN:** Detectron2, ResNet-50-FPN, configuração 3x, pesos do COCO; 270.000 iterações; batch 16; SGD com momentum 0,9 e weight decay 10⁻⁴; warmup de 1.000 iterações, depois "constant base learning rate" de 0,02; aumentos padrão do Detectron2 (inclui espelhamento horizontal com probabilidade 0,5). Resolução não informada.
+- **RetinaNet:** igual ao Faster R-CNN, com LR base de 0,01.
+- **DynYOLO (Dynamic YOLO-S):** MMDetection, sem pré-treino, 640×640; 300 épocas; batch 8; AdamW com LR 10⁻³ e weight decay 5×10⁻²; cosseno a partir da época 150; CachedMosaic e CachedMixUp nas 285 primeiras épocas, aumentos simples nas 15 últimas.

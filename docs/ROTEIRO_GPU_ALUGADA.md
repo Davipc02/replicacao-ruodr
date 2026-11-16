@@ -185,3 +185,51 @@ Depois disso, a avaliação roda na GPU local (README, seção 5).
 | Etapa 7: batch 16 "não cabe" | Treine com `--batch 8` (passo 5) e registre no diário. |
 | `ssh` pede senha | A chave não foi instalada na máquina (cadastrada depois do aluguel?). Destrua e alugue de novo. |
 | A conexão caiu durante a preparação | Conecte de novo e rode `tmux attach`. |
+
+## Outro modelo do Ultralytics: YOLO26x (D-32 a D-35)
+
+O mesmo roteiro serve para o YOLO26x, com as diferenças abaixo. A receita de treino é a mesma do YOLO11x (D-33), e os
+scripts escolhem o modelo pela variável `NOME` (D-34); sem ela, tudo continua como no YOLO11x.
+
+- **Passo 0:** as adaptações da D-34 precisam estar commitadas (o script recusa código com alterações pendentes).
+- **Passo 1 (D-35):** em vez da RTX 4090, uma **RTX 5090 de 32 GB** (ou outra GPU com 32 GB ou mais). O treino N do
+  YOLO11x chegou a 23,9 GB, e o YOLO26x é um pouco maior. Os outros critérios continuam (Max CUDA ≥ 13.2, confiabilidade,
+  CPU, país). O PyTorch do projeto suporta a 5090.
+- **Passo 4:**
+  ```bash
+  cd /workspace/replicacao-ruodr && NOME=yolo26x bash scripts/preparar_maquina.sh
+  ```
+  A etapa 6 baixa o `yolo26x.pt` (118,7 MB) e a 7 mede o `yolo26x.yaml`; o relatório sai em
+  `results/benchmark/benchmark_<gpu>_yolo26x.md`.
+- **Passo 5:**
+  ```bash
+  NOME=yolo26x bash scripts/rodar_treinos.sh
+  ```
+  As pastas são `runs/yolo26x_O` e `runs/yolo26x_N`.
+- **Passo 6:** troque `yolo11x_O` por `yolo26x_O` nos comandos. O YOLO26 não usa a DFL: as perdas no `results.csv` são
+  `box_loss`, `cls_loss` e `l1_loss`.
+- **Passo 7:** na retomada, informe o nome:
+  ```bash
+  nohup bash -c ".venv/bin/python scripts/train.py --dominio O --nome yolo26x_O --retomar && .venv/bin/python scripts/train.py --dominio N --modelo weights/yolo26x.pt --nome yolo26x_N" > runs/treinos_retomada.log 2>&1 &
+  ```
+  ou, se o N parou:
+  ```bash
+  nohup .venv/bin/python scripts/train.py --dominio N --nome yolo26x_N --retomar > runs/treinos_retomada.log 2>&1 &
+  ```
+- **Passo 8:** troque `yolo11x_O yolo11x_N` por `yolo26x_O yolo26x_N` no comando dos checksums, e
+  `{yolo11x_O,yolo11x_N,...}` por `{yolo26x_O,yolo26x_N,...}` no `rsync`.
+- **Passo 10:** registre o sha256 do `yolo26x.pt`.
+
+Depois, na GPU local:
+```bash
+.venv/bin/python scripts/predict.py --pesos runs/yolo26x_O/weights/last.pt --saida results/avaliacao/yolo26x/predicoes/O.json
+```
+```bash
+.venv/bin/python scripts/predict.py --pesos runs/yolo26x_N/weights/last.pt --saida results/avaliacao/yolo26x/predicoes/N.json
+```
+```bash
+.venv/bin/python scripts/evaluate.py --pred-O results/avaliacao/yolo26x/predicoes/O.json --pred-N results/avaliacao/yolo26x/predicoes/N.json --saida results/avaliacao/yolo26x --modelo YOLO26x
+```
+```bash
+cd scripts && ../.venv/bin/python comparar_modelos.py --base ../results/avaliacao/yolo11x/avaliacao.json --novo ../results/avaliacao/yolo26x/avaliacao.json --nome-novo YOLO26x --saida ../results/avaliacao/comparacao_yolo11x_yolo26x
+```

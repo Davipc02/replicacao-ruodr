@@ -4,8 +4,10 @@
 # GPU (benchmark). Roteiro completo: docs/ROTEIRO_GPU_ALUGADA.md.
 #
 # Uso, na raiz do repositório:  bash scripts/preparar_maquina.sh
+#                               NOME=yolo26x bash scripts/preparar_maquina.sh      (outro modelo do Ultralytics, D-34)
 # Cada etapa é pulada se já estiver feita; depois de uma falha, basta rodar de novo. Registro em runs/preparar_maquina.log.
-# Variáveis opcionais (usadas nos testes locais): LOTES_BENCHMARK (padrão "16"), PULAR_PESOS=1, PULAR_BENCHMARK=1.
+# Variáveis opcionais: NOME (padrão yolo11x; define os pesos baixados e o modelo do benchmark) e, nos testes locais,
+# LOTES_BENCHMARK (padrão "16"), PULAR_PESOS=1, PULAR_BENCHMARK=1.
 
 set -Eeuo pipefail
 trap 'echo; echo "ERRO: um comando falhou na linha $LINENO de scripts/preparar_maquina.sh (veja a saída acima)" >&2' ERR
@@ -19,12 +21,19 @@ RUODR_COMMIT=988939f93734b378f82d15a9a2f7371dae475363
 RUOD_URL=https://github.com/xiaoDetection/RUOD/releases/download/untagged-4f7c7ab75187d68b6449
 PARTES=("RUOD.tar.partaa 2097152000" "RUOD.tar.partab 1616302080")   # nome e tamanho em bytes
 DIGEST_IMAGENS=e3a3d994bbe3ca2155b33db9b63e6660   # md5 da lista de md5 das 14.000 imagens, calculado na máquina local
-PESOS_URL=https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11x.pt
-PESOS_TAMANHO=114636239                           # o GitHub não publica checksum desse arquivo, só o tamanho
+NOME=${NOME:-yolo11x}
 
 etapa() { echo; echo "=== [$(date +%H:%M:%S)] $* ==="; }
 falha() { echo; echo "ERRO: $*" >&2; exit 1; }
 tamanho() { stat -c %s "$1" 2>/dev/null || echo 0; }
+
+# O GitHub não publica checksum dos pesos, só o tamanho
+case "$NOME" in
+  yolo11x) PESOS_URL=https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11x.pt; PESOS_TAMANHO=114636239 ;;
+  yolo26x) PESOS_URL=https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26x.pt; PESOS_TAMANHO=118667365 ;;
+  *) falha "NOME=$NOME desconhecido (use yolo11x ou yolo26x)" ;;
+esac
+PESOS=weights/$NOME.pt
 T0=$(date +%s)
 echo "Início: $(date '+%d/%m/%Y %H:%M:%S') em $(hostname)"
 
@@ -103,26 +112,27 @@ DIF=$(git diff -U0 -- results/verificacao results/preparacao | grep -E '^[-+][^-
 git checkout -q -- results/verificacao results/preparacao
 echo "Relatórios idênticos aos versionados (fora a data e os links criados); árvores data/ruod e data/ruodr prontas"
 
-etapa "6/8 Pesos pré-treinados no COCO (yolo11x.pt, 114,6 MB)"
+etapa "6/8 Pesos pré-treinados no COCO ($NOME.pt, $(awk -v b="$PESOS_TAMANHO" 'BEGIN { printf "%.1f", b / 1e6 }' | tr . ,) MB)"
 if [ "${PULAR_PESOS:-0}" = 1 ]; then
   echo "(pulado: PULAR_PESOS=1)"
 else
   mkdir -p weights
-  [ "$(tamanho weights/yolo11x.pt)" = "$PESOS_TAMANHO" ] || curl -L --retry 5 -o weights/yolo11x.pt "$PESOS_URL"
-  [ "$(tamanho weights/yolo11x.pt)" = "$PESOS_TAMANHO" ] || falha "yolo11x.pt com tamanho errado"
-  YOLO_OFFLINE=1 .venv/bin/python -c "from ultralytics import YOLO; YOLO('weights/yolo11x.pt'); print('Pesos carregados')"
-  echo "sha256 do yolo11x.pt (registrar no diário): $(sha256sum weights/yolo11x.pt | cut -d' ' -f1)"
+  [ "$(tamanho "$PESOS")" = "$PESOS_TAMANHO" ] || curl -L --retry 5 -o "$PESOS" "$PESOS_URL"
+  [ "$(tamanho "$PESOS")" = "$PESOS_TAMANHO" ] || falha "$NOME.pt com tamanho errado"
+  YOLO_OFFLINE=1 .venv/bin/python -c "from ultralytics import YOLO; YOLO('$PESOS'); print('Pesos carregados')"
+  echo "sha256 do $NOME.pt (registrar no diário): $(sha256sum "$PESOS" | cut -d' ' -f1)"
 fi
 
-etapa "7/8 Benchmark da GPU (batch ${LOTES_BENCHMARK:-16}, ~3 min)"
+etapa "7/8 Benchmark da GPU ($NOME, batch ${LOTES_BENCHMARK:-16}, ~3 min)"
 if [ "${PULAR_BENCHMARK:-0}" = 1 ]; then
   echo "(pulado: PULAR_BENCHMARK=1)"
 else
   # shellcheck disable=SC2086
-  .venv/bin/python scripts/benchmark_gpu.py --batches ${LOTES_BENCHMARK:-16} | tail -n 6
+  .venv/bin/python scripts/benchmark_gpu.py --modelo "$NOME.yaml" --batches ${LOTES_BENCHMARK:-16} | tail -n 6
 fi
 
 etapa "8/8 Resumo"
 echo "Máquina pronta em $(( ($(date +%s) - T0) / 60 )) min."
 echo "Confira na tabela do benchmark acima se o batch coube (\"sim\") e a estimativa de horas por treino."
-echo "Para iniciar os dois treinos:  bash scripts/rodar_treinos.sh          (se o batch 16 não coube: --batch 8)"
+PREFIXO=$([ "$NOME" = yolo11x ] || echo "NOME=$NOME ")
+echo "Para iniciar os dois treinos:  ${PREFIXO}bash scripts/rodar_treinos.sh          (se o batch 16 não coube: --batch 8)"

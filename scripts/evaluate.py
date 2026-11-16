@@ -19,6 +19,8 @@ com mais de 100 caixas do respectivo domínio (D-06). Avaliador: pycocotools/COC
 
 Saídas em --saida: avaliacao.md (artigo × replicado) e avaliacao.json.
 Uso:  .venv/bin/python scripts/evaluate.py --pred-O <O.json> --pred-N <N.json> --saida results/avaliacao/<nome>
+      --modelo YOLO26x  outro modelo (D-34): muda só o título e os rótulos do relatório; os valores do artigo
+                        continuam os do YOLOv11, como referência. O avaliacao.json não muda.
 """
 
 from __future__ import annotations
@@ -195,6 +197,7 @@ def main() -> None:
     ap.add_argument("--pareado", type=Path, default=RESULTS / "secao4" / "subconjunto_pareado.json")
     ap.add_argument("--uiqm", type=Path, default=RESULTS / "uiqm" / "subconjunto_uiqm.json")
     ap.add_argument("--uiqm-variante", default="256", help="variante do UIQM usada na Tabela 9 (D-20)")
+    ap.add_argument("--modelo", default="YOLOv11", help="nome do modelo no relatório (D-34)")
     args = ap.parse_args()
 
     dO, imgsO, metaO = load_preds(args.pred_O)
@@ -253,35 +256,42 @@ def main() -> None:
 
     args.saida.mkdir(parents=True, exist_ok=True)
     save_json(R, args.saida / "avaliacao.json", indent=1)
-    (args.saida / "avaliacao.md").write_text(report(R))
-    print(report(R))
+    (args.saida / "avaliacao.md").write_text(report(R, args.modelo))
+    print(report(R, args.modelo))
 
 
-def report(R: dict) -> str:
+def report(R: dict, modelo: str = "YOLOv11") -> str:
     def f(v, nd=3):
         return "—" if v is None or (isinstance(v, float) and v < 0) else br(float(v), nd)
 
     def d(rep, ours):
         return "—" if rep is None or ours is None or ours < 0 else br(float(ours) - rep, 3)
 
+    # D-34: com outro modelo, as colunas "artigo" continuam com os valores do YOLOv11, como referência
+    rot, Rot = ("replicado", "Replicado") if modelo == "YOLOv11" else (modelo, modelo)
+    titulo = ("# Avaliação dos modelos: artigo × replicado (YOLOv11)" if modelo == "YOLOv11"
+              else f"# Avaliação do {modelo}: referência do artigo (YOLOv11) × {modelo}")
     sc = R["cenarios"]
-    md = ["# Avaliação dos modelos: artigo × replicado (YOLOv11)", "",
+    md = [titulo, "",
           f"Gerado em {R['gerado_em']} por `scripts/evaluate.py`. Imagens de teste avaliadas: {br(R['imagens_avaliadas'])} "
           f"(sem as imagens com mais de 100 caixas: {R['removidas_mais_de_100']['O']} em O e "
           f"{R['removidas_mais_de_100']['N']} em N). Modelos: O = `{R['modelos']['O']}`, N = `{R['modelos']['N']}`.", "",
           "Precisão (P) e recall (R): IoU 0,5, todas as detecções com confiança ≥ 0,05, média por classe (D-14); "
-          "entre parênteses, o valor global. mAP: COCOeval (D-13).", "",
-          "## Tabelas 4 e 6: mesmo domínio e domínio cruzado", ""]
+          "entre parênteses, o valor global. mAP: COCOeval (D-13).", ""]
+    if modelo != "YOLOv11":
+        md += [f"O artigo não avalia o {modelo}: as colunas \"artigo\" trazem os valores do YOLOv11, só como referência "
+               "(D-33). A comparação com o YOLO11x replicado está em `scripts/comparar_modelos.py`.", ""]
+    md += ["## Tabelas 4 e 6: mesmo domínio e domínio cruzado", ""]
     rows = []
     for k in ("O→O", "N→N", "N→O", "O→N"):
         m, p = sc[k], PAPER[k]
         rows.append([k, f(p["P"]), f"{f(m.get('P'))} ({f(m.get('P_micro'))})", f(p["R"]),
                      f"{f(m.get('R'))} ({f(m.get('R_micro'))})", f(p["mAP50"]), f(m.get("mAP50")),
                      f(p["mAP50_95"]), f(m.get("mAP50_95")), d(p["mAP50_95"], m.get("mAP50_95"))])
-    md.append(md_table(["Cenário", "P artigo", "P replicado", "R artigo", "R replicado", "mAP50 artigo",
-                        "mAP50 replicado", "mAP50-95 artigo", "mAP50-95 replicado", "Dif. mAP50-95"], rows))
+    md.append(md_table(["Cenário", "P artigo", f"P {rot}", "R artigo", f"R {rot}", "mAP50 artigo",
+                        f"mAP50 {rot}", "mAP50-95 artigo", f"mAP50-95 {rot}", "Dif. mAP50-95"], rows))
     md += ["", "## Tabela 5: subconjunto pareado (mAP50-95)", ""]
-    md.append(md_table(["Cenário", "Imagens", "Artigo", "Replicado", "Diferença"],
+    md.append(md_table(["Cenário", "Imagens", "Artigo", Rot, "Diferença"],
                        [[k, R[k].get("imagens", 0), f(PAPER[k]["mAP50_95"]), f(R[k].get("mAP50_95")),
                          d(PAPER[k]["mAP50_95"], R[k].get("mAP50_95"))] for k in ("O→O'", "N→N'")]))
     o = R.get("O→O*", {})
@@ -293,7 +303,7 @@ def report(R: dict) -> str:
         md.append(md_table(["", "Taxa de virada", "P", "R", "mAP50", "mAP50-95"],
                            [["Artigo", f"{br(100 * p['taxa_de_virada'], 1)}%", f(p["P"]), f(p["R"]), f(p["mAP50"]),
                              f(p["mAP50_95"])],
-                            ["Replicado", f"{br(100 * o['taxa_de_virada'], 1)}%", f"{f(o.get('P'))} ({f(o.get('P_micro'))})",
+                            [Rot, f"{br(100 * o['taxa_de_virada'], 1)}%", f"{f(o.get('P'))} ({f(o.get('P_micro'))})",
                              f"{f(o.get('R'))} ({f(o.get('R_micro'))})", f(o.get("mAP50")), f(o.get("mAP50_95"))]]))
         md += ["", f"Variantes da taxa de virada: sem exclusividade {br(100 * o['taxa_sem_exclusividade'], 1)}%; "
                    f"estrita (sem objetos que o RUOD já tinha) {br(100 * o['taxa_estrita'], 1)}%.",

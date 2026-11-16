@@ -53,6 +53,7 @@ scripts/uiqm.py               UIQM das imagens de teste e subconjunto das 30% pi
 scripts/train.py              treino de um domínio (O ou N)
 scripts/predict.py            predições de um modelo no teste (JSON no formato do COCO)
 scripts/evaluate.py           Tabelas 4 a 9 a partir das predições dos dois modelos
+scripts/comparar_modelos.py   compara dois modelos avaliados no mesmo protocolo (YOLO26x × YOLO11x, D-34)
 scripts/testar_avaliador.py   testes do avaliador com predições sintéticas
 scripts/benchmark_gpu.py      velocidade e memória do treino numa GPU
 scripts/preparar_maquina.sh   prepara uma máquina nova (GPU alugada): ambiente, dados conferidos, pesos e benchmark
