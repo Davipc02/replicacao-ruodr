@@ -16,9 +16,29 @@ Trabalho da Residência em IA (UFG), parte do TCC.
 | Seção IV (análise das anotações, sem modelo) | feito | [results/secao4/secao4.md](results/secao4/secao4.md) |
 | UIQM das imagens de teste (Tabela 9) | feito | [results/uiqm/uiqm.md](results/uiqm/uiqm.md) |
 | Avaliador testado com predições sintéticas | feito | [results/avaliacao/teste_avaliador.md](results/avaliacao/teste_avaliador.md) |
-| Pipeline completo validado (teste rápido) | feito | [results/avaliacao/teste_rapido/](results/avaliacao/teste_rapido/) |
-| **2 treinos do YOLO11x (O e N)** | **falta: precisa de GPU** | seção "Treinos na GPU" abaixo |
-| Tabelas 4 a 9 (avaliação dos modelos) | depois dos treinos | `results/avaliacao/yolo11x/` |
+| Pipeline completo validado (testes rápido e curto) | feito | [results/avaliacao/teste_rapido/](results/avaliacao/teste_rapido/), [results/avaliacao/teste_curto/](results/avaliacao/teste_curto/) |
+| 2 treinos do YOLO11x (O e N) | feito (14/11/2026, RTX 4090 alugada, batch 16) | `runs/yolo11x_O/`, `runs/yolo11x_N/` (fora do git); diário, 14/11 |
+| Tabelas 4 a 9 (avaliação dos modelos) | feito (15/11/2026) | [results/avaliacao/yolo11x/avaliacao.md](results/avaliacao/yolo11x/avaliacao.md) |
+| Curva de aprendizado (D-29) | opcional, não feito | seção 5 |
+
+## Resultado principal
+
+Com o protocolo documentado, a replicação reproduz o mAP e todas as conclusões qualitativas do artigo para o YOLOv11
+([avaliacao.md](results/avaliacao/yolo11x/avaliacao.md)):
+
+| Cenário | mAP50 artigo | mAP50 replicado | mAP50-95 artigo | mAP50-95 replicado |
+|---|---:|---:|---:|---:|
+| O→O | 0,861 | 0,859 | 0,630 | 0,648 |
+| N→N | 0,786 | 0,790 | 0,584 | 0,593 |
+| N→O | 0,759 | 0,756 | 0,530 | 0,535 |
+| O→N | 0,632 | 0,595 | 0,442 | 0,431 |
+
+- **Seção IV (análise das anotações, sem modelo):** a Tabela 1 do RUOD é reproduzida exatamente; o resto, com
+  diferenças de até ~1%, atribuídas à versão das anotações publicadas (A-02).
+- **Tabelas 5, 7 e 8:** reproduzem as conclusões do artigo: o subconjunto pareado, o efeito do O\* e as tendências
+  por tamanho, que só se reproduzem em 800×600 (A-13).
+- **Diferenças de valor:** concentram-se na precisão, mais alta na replicação (A-17), e na Tabela 9, cujo subconjunto
+  pelo UIQM não se reproduz (A-14).
 
 ## Estrutura
 
@@ -35,6 +55,10 @@ scripts/predict.py            predições de um modelo no teste (JSON no formato
 scripts/evaluate.py           Tabelas 4 a 9 a partir das predições dos dois modelos
 scripts/testar_avaliador.py   testes do avaliador com predições sintéticas
 scripts/benchmark_gpu.py      velocidade e memória do treino numa GPU
+scripts/preparar_maquina.sh   prepara uma máquina nova (GPU alugada): ambiente, dados conferidos, pesos e benchmark
+scripts/rodar_treinos.sh      roda os treinos O e N em sequência, em segundo plano
+requirements-completo.txt     ambiente exato (61 pacotes); requirements-lock.txt lista só os principais
+docs/ROTEIRO_GPU_ALUGADA.md   passo a passo dos treinos numa GPU alugada (Vast.ai)
 data/ weights/ runs/ .venv/   fora do git (dados, pesos, treinos, ambiente)
 ```
 
@@ -57,6 +81,12 @@ uv pip install --python .venv ultralytics==8.4.202 pycocotools==2.0.11 pandas ma
 ```
 Se o `uv` falhar com "tls handshake eof" ao baixar de `files.pythonhosted.org`, o problema é o DNS da rede
 (ver o diário, 04/11/2026, entrada 4).
+
+Para reproduzir o ambiente **exato**, com todas as dependências fixadas (foi o usado na GPU alugada), no lugar dos dois
+comandos acima:
+```bash
+uv pip install --python .venv -r requirements-completo.txt --index-url https://download.pytorch.org/whl/cu132 --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match
+```
 
 ## 2. Dados
 
@@ -106,12 +136,14 @@ Medido com `scripts/benchmark_gpu.py` (YOLO11x, 640 px, AMP, mesma configuraçã
 | RTX 4060 Ti 8 GB (local) | 4 | sim | 28,5 | 4,5 GB | ≈ 4,8 h |
 | RTX 4060 Ti 8 GB (local) | 6 | sim | 28,3 | 6,6 GB | ≈ 4,8 h |
 | RTX 4060 Ti 8 GB (local) | 8 | não | — | — | — |
+| RTX 4090 24 GB (alugada) | 16 | sim | 89,4 | 15,9 GB | ≈ 1,5 h (real: 1,61 h em O e 1,63 h em N) |
 
-- **Para usar o batch 16 do artigo:** a memória cresce cerca de 1,07 GB por imagem do batch, então o batch 16 precisa
-  de uns 17 a 18 GB. Use uma GPU de **24 GB ou mais**: RTX 3090 ou 4090, RTX A5000, A6000 ou L40S (48 GB), A100.
-  A L4 (24 GB) cabe, mas é mais lenta.
-- **Tempo em outras GPUs:** rode o `scripts/benchmark_gpu.py` nelas. Estimativa não medida: uma RTX 4090 ou uma A100
-  deve fazer cada treino em 1,5 a 2,5 h.
+- **Como os treinos foram feitos:** numa RTX 4090 alugada no Vast.ai, com o batch 16 do artigo, em 3,2 h, por
+  US$ 1,81 no total (diário, 14/11). Passo a passo em [docs/ROTEIRO_GPU_ALUGADA.md](docs/ROTEIRO_GPU_ALUGADA.md).
+- **Para usar o batch 16 do artigo:** use uma GPU de **24 GB ou mais**: RTX 3090 ou 4090, RTX A5000, A6000 ou L40S
+  (48 GB), A100. O benchmark (com os rótulos O) mediu 15,9 GB, mas o treino N chegou a **23,9 GB** de pico, por causa
+  das imagens densas do RUOD-R: 24 GB é o mínimo.
+- **Tempo em outras GPUs:** rode o `scripts/benchmark_gpu.py` nelas.
 - **Plano B, sem GPU externa:** na 4060 Ti local, com `--batch 6`, cerca de 5 h por treino (10 h para os dois). O
   único desvio é o BatchNorm calculado com 6 imagens em vez de 16 (D-22); registre no diário.
 - **Atenção (A-16):** se o batch não couber na GPU, o Ultralytics 8.4 reduz o batch pela metade sozinho e continua. O
@@ -130,6 +162,7 @@ Pode rodar na GPU local (a inferência do YOLO11x cabe em 8 GB) ou na máquina d
 .venv/bin/python scripts/evaluate.py --pred-O results/avaliacao/yolo11x/predicoes/O.json --pred-N results/avaliacao/yolo11x/predicoes/N.json --saida results/avaliacao/yolo11x
 ```
 O resultado sai em `results/avaliacao/yolo11x/avaliacao.md` (artigo × replicado). As predições ficam fora do git.
+Na RTX 4060 Ti local, cada `predict.py` leva ~4 min, e o `evaluate.py`, ~2 min.
 
 **Curva de aprendizado (D-29), depois dos treinos:** as cópias `weights/epoch<k>.pt` (fim das épocas 1, 11, 21, 31
 e 41) podem ser avaliadas do mesmo jeito, trocando o `--pesos` (por exemplo, `runs/yolo11x_O/weights/epoch20.pt`).
@@ -138,10 +171,12 @@ e 41) podem ser avaliadas do mesmo jeito, trocando o `--pesos` (por exemplo, `ru
 ## 6. Principais pontos de atenção (detalhes em docs/)
 
 - **Versão das anotações:** os arquivos publicados têm 298 caixas de N a mais que o texto do artigo (A-02).
-- **Escala dos tamanhos:** a Tabela 1 e a Figura 6 do artigo estão em 1920×1080, e a Figura 5 em 800×600 (A-13). As
-  Tabelas 8 e 9 são calculadas nas duas escalas e na resolução original (D-15).
+- **Escala dos tamanhos:** a Tabela 1 e a Figura 6 do artigo estão em 1920×1080; a Figura 5 e a Tabela 8, em 800×600
+  (A-13), apesar de a Tabela 1 e a Tabela 8 terem a mesma legenda. As Tabelas 8 e 9 são calculadas nas duas escalas e
+  na resolução original (D-15).
 - **Precisão e recall:** são as do protocolo do artigo (todas as detecções com confiança ≥ 0,05, IoU 0,5), não as
-  impressas pelo Ultralytics (A-10, D-14).
+  impressas pelo Ultralytics (A-10, D-14). A precisão replicada é mais alta que a do artigo, e o recall do artigo fica
+  mais próximo do valor global que da média por classe (A-17); compare as tendências, não os valores.
 - **UIQM:** a seleção das 30% piores imagens do artigo não foi reproduzida (A-11, A-14).
 - **`max_det`:** o Ultralytics 8.4 aumenta o `max_det` sozinho em conjuntos com imagens muito densas (A-15). As
   predições usam 300 (D-12).

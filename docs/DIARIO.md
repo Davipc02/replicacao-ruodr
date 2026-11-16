@@ -729,3 +729,14 @@ A queda de O→O para N→N em mAP50-95 é de 4,6 pontos no artigo e de 5,5 na r
 2. Curva de aprendizado com as cópias intermediárias (D-29), se houver tempo.
 3. Cópia de segurança de `runs/yolo11x_O` e `runs/yolo11x_N`.
 4. Atualizar o README (estado da replicação e a seção da GPU alugada).
+
+### 2. README atualizado e cópia de segurança dos modelos
+- **README:**
+  - estado com os treinos e as Tabelas 4 a 9 concluídos;
+  - nova seção "Resultado principal", com o mAP artigo × replicado e o resumo das diferenças (A-14, A-17);
+  - estrutura com os arquivos novos;
+  - comando do ambiente exato (`requirements-completo.txt`);
+  - RTX 4090 na tabela de GPUs, com os tempos reais, e um parágrafo sobre o aluguel, apontando para o roteiro;
+  - memória mínima corrigida para 24 GB (o treino N chegou a 23,9 GB);
+  - escala da Tabela 8 e A-17 nos pontos de atenção.
+- **Cópia de segurança (residente):** pasta `~/backup_modelos_ruodr`, com 219 MB. Tem os dois `last.pt` e o `manifesto.json`, o `args.yaml` e o `results.csv` de cada treino, mais `checksums.sha256`. O assistente conferiu os checksums e que os dois `last.pt` são idênticos aos originais. Ela vai para o Google Drive, numa pasta privada. As pastas completas (`runs/yolo11x_O` e `runs/yolo11x_N`, com as cópias intermediárias da D-29) continuam só no disco local.
