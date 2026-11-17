@@ -1080,3 +1080,27 @@ cd scripts && ../.venv/bin/python comparar_modelos.py --base ../results/avaliaca
 1. Revisão dos resultados com o residente; decidir se o README ganha um resumo do YOLO26x.
 2. Commit dos resultados e dos documentos (com aprovação do residente).
 3. Cópia de segurança de `runs/yolo26x_O` e `runs/yolo26x_N` (fora do git), como foi feito com o YOLO11x.
+
+### 7. Commit, README e cópia de segurança dos modelos do YOLO26x
+- **Commit `61fa4ab`** (autorizado pelo residente), com as revisões dele no diário e na análise: treinos e avaliação do YOLO26x, comparação com o YOLO11x, A-19, diário de 16 e 17/11, roteiro e benchmark da RTX 5090.
+- **README**, só acréscimos:
+  - o item "Extensão" na introdução;
+  - 3 linhas na tabela de estado;
+  - a seção "Extensão: YOLO26x", com a tabela de mAP50-95 e as conclusões;
+  - a subseção do YOLO26x nos treinos (benchmark, pico de 25,4 GB, GPU de 32 GB ou mais, custo);
+  - os comandos de avaliação e comparação;
+  - a dependência de escala (A-19) nos pontos de atenção.
+- **Cópia de segurança (residente):** em `~/backup_modelos_ruodr`, mesmo padrão do YOLO11x. São as pastas `yolo26x_O` e `yolo26x_N`, cada uma com `last.pt`, `manifesto.json`, `args.yaml` e `results.csv`, e as linhas do YOLO26x acrescentadas ao `checksums.sha256`.
+```bash
+# [residente]
+mkdir -p ~/backup_modelos_ruodr/yolo26x_O ~/backup_modelos_ruodr/yolo26x_N
+cd /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs && for d in O N; do cp -p yolo26x_$d/weights/last.pt yolo26x_$d/manifesto.json yolo26x_$d/args.yaml yolo26x_$d/results.csv ~/backup_modelos_ruodr/yolo26x_$d/; done
+cd ~/backup_modelos_ruodr && find ./yolo26x_O ./yolo26x_N -type f | sort | xargs sha256sum >> checksums.sha256 && sync && sha256sum -c checksums.sha256
+```
+- **Conferência (assistente):**
+  - as 16 linhas do `checksums.sha256` dão `OK`, inclusive as 8 do YOLO11x;
+  - os dois `last.pt` da cópia têm o mesmo sha256 do `checksums_yolo26x.sha256` gerado na máquina alugada: O `b68ee564…`, N `eff84ee5…`;
+  - os manifestos, os `args.yaml` e os `results.csv` são iguais aos de `runs/`;
+  - a pasta tem 444 MB e vai para a mesma pasta privada do Google Drive.
+
+  As pastas completas (`runs/yolo26x_O` e `runs/yolo26x_N`, com as cópias intermediárias da D-29) continuam só no disco local.

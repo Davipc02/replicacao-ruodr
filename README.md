@@ -6,6 +6,8 @@ Trabalho da Residência em IA (UFG), parte do TCC.
 
 - **Registro do trabalho:** [docs/DIARIO.md](docs/DIARIO.md) (cronológico, com comandos), [docs/DECISOES.md](docs/DECISOES.md)
   (D-xx), [docs/ACHADOS.md](docs/ACHADOS.md) (A-xx) e [docs/VALORES_DO_ARTIGO.md](docs/VALORES_DO_ARTIGO.md).
+- **Extensão:** o YOLO26x (2026), que o artigo não testou, treinado e avaliado com o mesmo protocolo do YOLO11x
+  (D-32, D-33). A escolha está em [docs/ANALISE_SEGUNDO_DETECTOR.md](docs/ANALISE_SEGUNDO_DETECTOR.md).
 - **Notação:** O = anotações originais do RUOD; N = anotações do RUOD-R; X→Y = treinado em X, testado em Y.
 
 ## Estado
@@ -20,6 +22,9 @@ Trabalho da Residência em IA (UFG), parte do TCC.
 | 2 treinos do YOLO11x (O e N) | feito (14/11/2026, RTX 4090 alugada, batch 16) | `runs/yolo11x_O/`, `runs/yolo11x_N/` (fora do git); diário, 14/11 |
 | Tabelas 4 a 9 (avaliação dos modelos) | feito (15/11/2026) | [results/avaliacao/yolo11x/avaliacao.md](results/avaliacao/yolo11x/avaliacao.md) |
 | Curva de aprendizado (D-29) | opcional, não feito | seção 5 |
+| Análise de novos detectores (do artigo e de fora dele) | feito (16/11/2026); escolhido só o YOLO26x (D-32) | [docs/ANALISE_SEGUNDO_DETECTOR.md](docs/ANALISE_SEGUNDO_DETECTOR.md) |
+| 2 treinos do YOLO26x (O e N), extensão | feito (17/11/2026, RTX 5090 alugada, batch 16) | `runs/yolo26x_O/`, `runs/yolo26x_N/` (fora do git); diário, 17/11 |
+| Avaliação do YOLO26x e comparação com o YOLO11x | feito (17/11/2026) | [results/avaliacao/yolo26x/avaliacao.md](results/avaliacao/yolo26x/avaliacao.md), [results/avaliacao/comparacao_yolo11x_yolo26x.md](results/avaliacao/comparacao_yolo11x_yolo26x.md) |
 
 ## Resultado principal
 
@@ -40,6 +45,28 @@ Com o protocolo documentado, a replicação reproduz o mAP e todas as conclusõe
 - **Diferenças de valor:** concentram-se na precisão, mais alta na replicação (A-17), e na Tabela 9, cujo subconjunto
   pelo UIQM não se reproduz (A-14).
 
+## Extensão: YOLO26x
+
+O YOLO26x foi treinado com a mesma receita do YOLO11x e avaliado com o mesmo protocolo (D-33), para que a única
+diferença fosse o modelo ([comparação](results/avaliacao/comparacao_yolo11x_yolo26x.md)). Não há valores do artigo
+para ele; a comparação é com o YOLO11x replicado.
+
+| Cenário | mAP50-95 artigo (YOLOv11) | YOLO11x replicado | YOLO26x |
+|---|---:|---:|---:|
+| O→O | 0,630 | 0,648 | 0,655 |
+| N→N | 0,584 | 0,593 | 0,605 |
+| N→O | 0,530 | 0,535 | 0,541 |
+| O→N | 0,442 | 0,431 | 0,435 |
+
+- **mAP:** um pouco acima do YOLO11x nos 4 cenários (de 0,003 a 0,013), bem menos que a vantagem que o YOLO26x tem no
+  COCO.
+- **Precisão:** mais alta (O→O de 0,685 para 0,731, média por classe), com o recall praticamente igual.
+- **Conclusões do artigo:** valem também para o YOLO26x: a queda de O→O para N→N (0,049), o subconjunto pareado
+  praticamente sem mudança e o efeito do O\*.
+- **Objetos pequenos:** o ganho do YOLO26x com os rótulos N aparece em 800×600, mas não nas outras escalas. O mesmo vale
+  para a queda do YOLO11x que o artigo relata. As conclusões sobre objetos pequenos dependem da escala (A-19).
+- **Limitação:** um treino por modelo e por domínio; diferenças da ordem de 0,01 podem vir da variação entre treinos.
+
 ## Estrutura
 
 ```
@@ -59,7 +86,8 @@ scripts/benchmark_gpu.py      velocidade e memória do treino numa GPU
 scripts/preparar_maquina.sh   prepara uma máquina nova (GPU alugada): ambiente, dados conferidos, pesos e benchmark
 scripts/rodar_treinos.sh      roda os treinos O e N em sequência, em segundo plano
 requirements-completo.txt     ambiente exato (61 pacotes); requirements-lock.txt lista só os principais
-docs/ROTEIRO_GPU_ALUGADA.md   passo a passo dos treinos numa GPU alugada (Vast.ai)
+docs/ROTEIRO_GPU_ALUGADA.md   passo a passo dos treinos numa GPU alugada (Vast.ai), com uma seção para o YOLO26x
+docs/ANALISE_SEGUNDO_DETECTOR.md  viabilidade dos outros detectores do artigo e de modelos fora dele
 data/ weights/ runs/ .venv/   fora do git (dados, pesos, treinos, ambiente)
 ```
 
@@ -150,6 +178,16 @@ Medido com `scripts/benchmark_gpu.py` (YOLO11x, 640 px, AMP, mesma configuraçã
 - **Atenção (A-16):** se o batch não couber na GPU, o Ultralytics 8.4 reduz o batch pela metade sozinho e continua. O
   `train.py` avisa no fim e registra o `batch_efetivo` no `manifesto.json`. Confira sempre.
 
+### YOLO26x (extensão)
+
+Mesma receita e mesmos scripts, com `NOME=yolo26x` nos scripts de shell (D-34); passo a passo na seção do YOLO26x de
+[docs/ROTEIRO_GPU_ALUGADA.md](docs/ROTEIRO_GPU_ALUGADA.md).
+- **Benchmark:** 26,2 imagens/s com batch 6 na 4060 Ti (7,2 GB, cerca de 9% a mais de memória que o YOLO11x). Na RTX
+  5090 com batch 16: 119,2 imagens/s e estimativa de 1,14 h por treino (real: 1,24 h em O e 1,26 h em N).
+- **Memória:** o treino N chegou a **25,4 GB**. Use uma GPU com **32 GB ou mais** (D-35); numa de 24 GB, o treino N
+  estoura a memória.
+- **Como foi feito:** numa RTX 5090 alugada no Vast.ai, por US$ 4,04 (diário, 17/11).
+
 ## 5. Avaliação (Tabelas 4 a 9)
 
 Pode rodar na GPU local (a inferência do YOLO11x cabe em 8 GB) ou na máquina do treino:
@@ -165,6 +203,12 @@ Pode rodar na GPU local (a inferência do YOLO11x cabe em 8 GB) ou na máquina d
 O resultado sai em `results/avaliacao/yolo11x/avaliacao.md` (artigo × replicado). As predições ficam fora do git.
 Na RTX 4060 Ti local, cada `predict.py` leva ~4 min, e o `evaluate.py`, ~2 min.
 
+**YOLO26x:** as mesmas predições, com `yolo26x` no lugar de `yolo11x` nos caminhos, e o `evaluate.py` com
+`--modelo YOLO26x`. A comparação com o YOLO11x:
+```bash
+cd scripts && ../.venv/bin/python comparar_modelos.py --base ../results/avaliacao/yolo11x/avaliacao.json --novo ../results/avaliacao/yolo26x/avaliacao.json --nome-novo YOLO26x --saida ../results/avaliacao/comparacao_yolo11x_yolo26x
+```
+
 **Curva de aprendizado (D-29), depois dos treinos:** as cópias `weights/epoch<k>.pt` (fim das épocas 1, 11, 21, 31
 e 41) podem ser avaliadas do mesmo jeito, trocando o `--pesos` (por exemplo, `runs/yolo11x_O/weights/epoch20.pt`).
 É uma análise descritiva: o modelo das tabelas continua sendo o `last.pt` (D-19).
@@ -174,7 +218,8 @@ e 41) podem ser avaliadas do mesmo jeito, trocando o `--pesos` (por exemplo, `ru
 - **Versão das anotações:** os arquivos publicados têm 298 caixas de N a mais que o texto do artigo (A-02).
 - **Escala dos tamanhos:** a Tabela 1 e a Figura 6 do artigo estão em 1920×1080; a Figura 5 e a Tabela 8, em 800×600
   (A-13), apesar de a Tabela 1 e a Tabela 8 terem a mesma legenda. As Tabelas 8 e 9 são calculadas nas duas escalas e
-  na resolução original (D-15).
+  na resolução original (D-15). As conclusões sobre objetos pequenos mudam com a escala, tanto no YOLO11x quanto no
+  YOLO26x (A-19).
 - **Precisão e recall:** são as do protocolo do artigo (todas as detecções com confiança ≥ 0,05, IoU 0,5), não as
   impressas pelo Ultralytics (A-10, D-14). A precisão replicada é mais alta que a do artigo, e o recall do artigo fica
   mais próximo do valor global que da média por classe (A-17); compare as tendências, não os valores.
