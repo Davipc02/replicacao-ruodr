@@ -1127,3 +1127,18 @@ cd scripts && ../.venv/bin/python figuras_comparacao.py
 As quatro figuras foram abertas e conferidas: não há rótulos sobrepostos.
 
 **README:** uma linha na tabela de estado, o link das figuras na seção do YOLO26x, o script na estrutura e o comando na seção de avaliação.
+
+**Commit `db4d65b`** (autorizado pelo residente). Depois dele, o residente copiou o repositório versionado para dentro do backup:
+```bash
+# [residente]
+cd /home/davipc/workspace/ArtigosResid/replicacao-ruodr && C=$(git rev-parse --short HEAD) && git archive --prefix=repositorio_$C/ HEAD | tar -x -C ~/backup_modelos_ruodr && echo "copiado: repositorio_$C"
+cd ~/backup_modelos_ruodr && find ./repositorio_* -type f -print0 | sort -z | xargs -0 sha256sum >> checksums.sha256 && sync && sha256sum -c --quiet checksums.sha256 && echo "tudo OK"
+```
+**Conferência (assistente):**
+- `~/backup_modelos_ruodr/repositorio_db4d65b` (2,3 MB) tem os mesmos 72 arquivos do commit `db4d65b`, e todos com o conteúdo idêntico ao do commit;
+- as 88 linhas do `checksums.sha256` dão `OK`: 16 dos modelos e 72 do repositório.
+
+**O backup passa a ter** (447 MB, em `~/backup_modelos_ruodr`; vai para a pasta privada do Google Drive):
+- os 4 modelos (YOLO11x e YOLO26x, O e N), com manifesto, `args.yaml` e perdas por época;
+- o repositório no commit `db4d65b`: documentos, tabelas artigo × replicação, comparação YOLO26x × YOLO11x, figuras, scripts e configurações;
+- os checksums de tudo.
