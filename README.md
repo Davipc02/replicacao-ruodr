@@ -25,6 +25,7 @@ Trabalho da Residência em IA (UFG), parte do TCC.
 | Análise de novos detectores (do artigo e de fora dele) | feito (16/11/2026); escolhido só o YOLO26x (D-32) | [docs/ANALISE_SEGUNDO_DETECTOR.md](docs/ANALISE_SEGUNDO_DETECTOR.md) |
 | 2 treinos do YOLO26x (O e N), extensão | feito (17/11/2026, RTX 5090 alugada, batch 16) | `runs/yolo26x_O/`, `runs/yolo26x_N/` (fora do git); diário, 17/11 |
 | Avaliação do YOLO26x e comparação com o YOLO11x | feito (17/11/2026) | [results/avaliacao/yolo26x/avaliacao.md](results/avaliacao/yolo26x/avaliacao.md), [results/avaliacao/comparacao_yolo11x_yolo26x.md](results/avaliacao/comparacao_yolo11x_yolo26x.md) |
+| Figuras: artigo × YOLO11x × YOLO26x | feito (17/11/2026) | [results/figuras/figuras.md](results/figuras/figuras.md) |
 
 ## Resultado principal
 
@@ -48,8 +49,8 @@ Com o protocolo documentado, a replicação reproduz o mAP e todas as conclusõe
 ## Extensão: YOLO26x
 
 O YOLO26x foi treinado com a mesma receita do YOLO11x e avaliado com o mesmo protocolo (D-33), para que a única
-diferença fosse o modelo ([comparação](results/avaliacao/comparacao_yolo11x_yolo26x.md)). Não há valores do artigo
-para ele; a comparação é com o YOLO11x replicado.
+diferença fosse o modelo ([comparação](results/avaliacao/comparacao_yolo11x_yolo26x.md); [figuras](results/figuras/figuras.md)).
+Não há valores do artigo para ele; a comparação é com o YOLO11x replicado.
 
 | Cenário | mAP50-95 artigo (YOLOv11) | YOLO11x replicado | YOLO26x |
 |---|---:|---:|---:|
@@ -81,6 +82,7 @@ scripts/train.py              treino de um domínio (O ou N)
 scripts/predict.py            predições de um modelo no teste (JSON no formato do COCO)
 scripts/evaluate.py           Tabelas 4 a 9 a partir das predições dos dois modelos
 scripts/comparar_modelos.py   compara dois modelos avaliados no mesmo protocolo (YOLO26x × YOLO11x, D-34)
+scripts/figuras_comparacao.py figuras artigo × YOLO11x × YOLO26x (results/figuras/)
 scripts/testar_avaliador.py   testes do avaliador com predições sintéticas
 scripts/benchmark_gpu.py      velocidade e memória do treino numa GPU
 scripts/preparar_maquina.sh   prepara uma máquina nova (GPU alugada): ambiente, dados conferidos, pesos e benchmark
@@ -207,6 +209,10 @@ Na RTX 4060 Ti local, cada `predict.py` leva ~4 min, e o `evaluate.py`, ~2 min.
 `--modelo YOLO26x`. A comparação com o YOLO11x:
 ```bash
 cd scripts && ../.venv/bin/python comparar_modelos.py --base ../results/avaliacao/yolo11x/avaliacao.json --novo ../results/avaliacao/yolo26x/avaliacao.json --nome-novo YOLO26x --saida ../results/avaliacao/comparacao_yolo11x_yolo26x
+```
+As figuras (sem GPU, a partir dos `avaliacao.json`):
+```bash
+cd scripts && ../.venv/bin/python figuras_comparacao.py
 ```
 
 **Curva de aprendizado (D-29), depois dos treinos:** as cópias `weights/epoch<k>.pt` (fim das épocas 1, 11, 21, 31

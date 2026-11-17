@@ -1104,3 +1104,26 @@ cd ~/backup_modelos_ruodr && find ./yolo26x_O ./yolo26x_N -type f | sort | xargs
   - a pasta tem 444 MB e vai para a mesma pasta privada do Google Drive.
 
   As pastas completas (`runs/yolo26x_O` e `runs/yolo26x_N`, com as cópias intermediárias da D-29) continuam só no disco local.
+
+### 8. Figuras da comparação e documentos no backup
+**Por quê:** o residente quer que a cópia de segurança tenha também os documentos e comparações visuais do artigo com a replicação nos dois modelos. A pasta `~/backup_modelos_ruodr` tinha só os modelos, e só existiam figuras da Seção IV (`results/secao4/figuras/`).
+
+**Novo `scripts/figuras_comparacao.py`:** gera, a partir dos dois `avaliacao.json` e dos valores do artigo do `evaluate.py`, as figuras em `results/figuras/`, com as legendas em `figuras.md`.
+```bash
+# [assistente]
+cd scripts && ../.venv/bin/python figuras_comparacao.py
+```
+1. `fig1_map.png`: mAP50 e mAP50-95 nos 4 cenários (Tabelas 4 e 6).
+2. `fig2_precisao_recall.png`: precisão e recall, média por classe (D-14).
+3. `fig3_variacao_O_para_N.png`: variação de O→O para N→N em cada análise (Tabelas 4, 5, 8 e 9).
+4. `fig4_pequenos_por_escala.png`: variação do mAP de pequenos em cada escala (A-19).
+
+**Escolhas de visualização:**
+- **Gráficos de pontos, não de barras:** as diferenças entre os modelos são da ordem de 0,01, e barras começando do zero as esconderiam.
+- **Cor e formato por série:** cada série tem uma cor e um formato de marcador (círculo, quadrado e losango), para continuar legível em impressão sem cor.
+- **Paleta:** as cores são as 3 primeiras da paleta de referência do guia de visualização, documentadas como distinguíveis para daltonismo. O validador da paleta não foi rodado, porque o `node` não está instalado.
+- **Valores exatos:** ficam nas tabelas de `comparacao_yolo11x_yolo26x.md`.
+
+As quatro figuras foram abertas e conferidas: não há rótulos sobrepostos.
+
+**README:** uma linha na tabela de estado, o link das figuras na seção do YOLO26x, o script na estrutura e o comando na seção de avaliação.
