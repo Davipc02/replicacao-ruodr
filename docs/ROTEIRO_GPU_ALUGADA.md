@@ -154,7 +154,9 @@ rsync -av -e "ssh -p PORTA" root@ENDERECO:/workspace/replicacao-ruodr/results/be
 ```bash
 cd /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs && sha256sum -c checksums_treinos.sha256
 ```
-Todas as linhas devem terminar em `OK`. Se alguma der `FAILED`, rode o `rsync` de novo e confira outra vez.
+Todas as linhas devem terminar em `OK`. Se alguma der `FAILED`, rode o `rsync` de novo **com a opção `-c`** (`rsync -avc ...`) e confira outra vez. O `rsync` comum compara só o tamanho e a data, e pode pular um arquivo estragado.
+
+Antes da conferência, rode `sync`, que força a gravação no disco. Em 17/11, uma queda de energia logo depois da cópia deixou dois arquivos com 0 bytes (diário, 17/11).
 
 ## 9. Encerrar o aluguel
 
@@ -216,8 +218,23 @@ scripts escolhem o modelo pela variável `NOME` (D-34); sem ela, tudo continua c
   ```bash
   nohup .venv/bin/python scripts/train.py --dominio N --nome yolo26x_N --retomar > runs/treinos_retomada.log 2>&1 &
   ```
-- **Passo 8:** troque `yolo11x_O yolo11x_N` por `yolo26x_O yolo26x_N` no comando dos checksums, e
-  `{yolo11x_O,yolo11x_N,...}` por `{yolo26x_O,yolo26x_N,...}` no `rsync`.
+- **Passo 8:** a pasta local `runs/` já tem o `treinos.log`, o `preparar_maquina.log` e os checksums do aluguel do
+  YOLO11x. Use nomes próprios para não sobrescrevê-los (comandos usados em 17/11):
+  ```bash
+  cd /workspace/replicacao-ruodr/runs && find yolo26x_O yolo26x_N -type f -print0 | sort -z | xargs -0 sha256sum > checksums_yolo26x.sha256
+  ```
+  ```bash
+  rsync -av -e "ssh -p PORTA" root@ENDERECO:/workspace/replicacao-ruodr/runs/{yolo26x_O,yolo26x_N,checksums_yolo26x.sha256} /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs/
+  ```
+  ```bash
+  mkdir -p /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs/logs_yolo26x && rsync -av -e "ssh -p PORTA" root@ENDERECO:/workspace/replicacao-ruodr/runs/{treinos.log,preparar_maquina.log} /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs/logs_yolo26x/
+  ```
+  ```bash
+  rsync -av -e "ssh -p PORTA" 'root@ENDERECO:/workspace/replicacao-ruodr/results/benchmark/benchmark_*_yolo26x.*' /home/davipc/workspace/ArtigosResid/replicacao-ruodr/results/benchmark/
+  ```
+  ```bash
+  sync && cd /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs && sha256sum -c checksums_yolo26x.sha256
+  ```
 - **Passo 10:** registre o sha256 do `yolo26x.pt`.
 
 Depois, na GPU local:

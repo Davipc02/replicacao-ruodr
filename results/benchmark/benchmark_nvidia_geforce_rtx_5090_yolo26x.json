@@ -1,0 +1,20 @@
+{
+ "gerado_em": "2026-11-17T14:08:25",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "memoria_gpu_gb": 33.766572032,
+ "modelo": "yolo26x.yaml",
+ "imgsz": 640,
+ "amp": true,
+ "deterministic": true,
+ "resultados": [
+  {
+   "batch": 16,
+   "cabe": true,
+   "s_por_iteracao": 0.1342749814502895,
+   "imagens_por_s": 119.15845995423524,
+   "memoria_pico_gb": 17.303601152,
+   "estimativa_treino_completo_h": 1.142269807476421,
+   "iteracoes_medidas": 50
+  }
+ ]
+}

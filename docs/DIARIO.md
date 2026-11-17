@@ -927,3 +927,156 @@ cd scripts && ../.venv/bin/python comparar_modelos.py --base ../results/avaliaca
 1. Commit das adaptações, dos documentos e dos relatórios (com aprovação do residente). O `preparar_maquina.sh` recusa código com alterações pendentes.
 2. Aluguel de uma RTX 5090 (ou outra GPU com 32 GB ou mais) e os dois treinos, seguindo a seção do YOLO26x no roteiro.
 3. Predições (batch 16), `evaluate.py --modelo YOLO26x` e `comparar_modelos.py` na GPU local.
+
+### 5. Commit
+Commit `2d3bc46` (autorizado pelo residente): análise, decisões D-18 e D-30 a D-35, A-18, adaptações da D-34, `comparar_modelos.py`, roteiro, benchmark do YOLO26x e avaliação do teste curto.
+
+## 2026-11-17
+
+### 1. Escolha e aluguel da máquina para o YOLO26x (D-35)
+**Critérios** (todos obrigatórios):
+- On-Demand, 1 GPU com 32 GB ou mais;
+- **Max CUDA ≥ 13.2**;
+- confiabilidade ≥ 99,5%;
+- ≥ 8 núcleos de CPU e ≥ 32 GB de RAM;
+- disco ≥ 500 MB/s e rede ≥ 200 Mbps de recebimento;
+- fora da China continental;
+- até cerca de US$ 1,20/h e contêiner de 60 GB;
+- para a RTX 5090, DLPerf ≥ 170: o normal é cerca de 195 a 199, e algumas ofertas mostravam cerca de 100, com metade da banda de memória da placa (placas limitadas).
+
+**Observação:**
+- O filtro "CUDA Version Min" do Vast.ai, ajustado para 13.2, não tirou da lista as ofertas com Max CUDA 12.8 a 13.1. Foi preciso conferir oferta por oferta.
+
+**Máquina alugada:** Espanha, m:45008:
+- host 309734, instância 61079071, IP 79.116.25.198;
+- 1x RTX 5090 de 32 GB, Max CUDA 13.4;
+- AMD EPYC 9334 com 16 núcleos alocados, 64 GB de RAM;
+- PCIe 5.0 16x, disco WD_BLACK SN850X, 6.886 Mbps de recebimento;
+- DLPerf 198,6, confiabilidade 99,941%;
+- **US$ 0,962/h** (GPU e disco de 60 GB).
+
+Imagem do contêiner: `vastai/base-image_cuda-13.4.2-auto` (template NVIDIA CUDA, o mesmo do YOLO11x).
+
+### 2. Preparação da máquina
+```bash
+# [residente, local]
+ssh -p 53711 root@79.116.25.198
+rsync -av --no-owner --no-group -e "ssh -p 53711" --exclude .venv --exclude data --exclude runs --exclude weights --exclude predicoes /home/davipc/workspace/ArtigosResid/replicacao-ruodr root@79.116.25.198:/workspace/
+# [residente, na máquina alugada]
+cd /workspace/replicacao-ruodr && NOME=yolo26x bash scripts/preparar_maquina.sh
+```
+**Resultado:** máquina pronta em 4 minutos, sem erros.
+- **Código:** commit `2d3bc46`.
+- **Anotações:** RUOD-R no commit `988939f`.
+- **Imagens:** baixadas a cerca de 33 MB/s e idênticas às da máquina local (`e3a3d994bbe3ca2155b33db9b63e6660`).
+- **Relatórios de verificação e preparação:** iguais aos versionados.
+- **Pesos:** `yolo26x.pt` com sha256 `9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92`, o mesmo do arquivo baixado na máquina local em 16/11.
+- **Benchmark** (`yolo26x.yaml`, batch 16, rótulos O): coube, com 0,13 s por iteração, **119,2 imagens/s** e 17,3 GB de pico, o que dá uma estimativa de **1,14 h por treino**.
+  - Na comparação com o YOLO11x na 4090 (89,4 imagens/s e 15,9 GB no benchmark), a 5090 rodou o YOLO26x 1,33 vez mais rápido, perto da estimativa de cerca de 1,3 feita a partir das especificações.
+  - Em 14/11, o pico real do treino N do YOLO11x foi bem maior que o do benchmark. Por isso, o N do YOLO26x deve passar dos 17,3 GB, mas com folga dentro dos 32 GB.
+
+### 3. Treinos do YOLO26x (O e N)
+```bash
+# [residente, na máquina alugada]
+NOME=yolo26x bash scripts/rodar_treinos.sh
+```
+Os horários abaixo são os do relógio da máquina alugada, que está em UTC.
+
+| | Treino O | Treino N |
+|---|---|---|
+| Início e fim | 14:11 a 15:25 | 15:25 a 16:41 |
+| Duração | 1,238 h | 1,256 h |
+| Tempo por época | ~88 s, estável | ~88 s, estável |
+| Batch pedido e efetivo | 16 e 16, sem reduções | 16 e 16, sem reduções |
+| Pico de memória da GPU | 17,8 GB | **25,4 GB** |
+| Perdas na época 50 (`box`, `cls`, `l1`) | 0,805, 0,341, 0,0047 | 1,280, 0,780, 0,0040 |
+
+- **Manifestos:** commit `2d3bc46`, sem alterações não commitadas, sem retomada, Python 3.12.15, torch 2.15.0+cu132, ultralytics 8.4.202.
+- **Perdas do treino O** (conferidas com o residente durante o treino):
+  - subida nas épocas 3 e 4, no fim do aquecimento, como no YOLO11x;
+  - queda contínua depois;
+  - mudança de patamar na época 41, quando o mosaico é desligado;
+  - nenhum `nan`.
+- **Memória:** o pico do treino N (25,4 GB) confirma a D-35. Numa RTX 4090 de 24 GB, o treino N teria estourado a memória. A estimativa de 16/11 (cerca de 26 GB, pelos 9% a mais do benchmark local) acertou.
+- **Validação final do próprio Ultralytics no N** (só como checagem): 4.200 imagens, rótulos N, sem o filtro de mais de 100 caixas, `conf` 0,001. Deu P 0,812, R 0,779, mAP50 0,812 e mAP50-95 0,601. O YOLO11x deu 0,802 e 0,588 na mesma checagem (14/11). Nada foi decidido com base nesses números.
+
+### 4. Cópia dos resultados e queda de energia
+Os comandos do roteiro trariam o `treinos.log`, o `preparar_maquina.log` e os checksums para `runs/`, por cima dos arquivos do aluguel do YOLO11x. Por isso, foram usados nomes próprios.
+```bash
+# [residente, na máquina alugada]
+cd /workspace/replicacao-ruodr/runs && find yolo26x_O yolo26x_N -type f -print0 | sort -z | xargs -0 sha256sum > checksums_yolo26x.sha256
+# [residente, local]
+rsync -av -e "ssh -p 53711" root@79.116.25.198:/workspace/replicacao-ruodr/runs/{yolo26x_O,yolo26x_N,checksums_yolo26x.sha256} /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs/
+mkdir -p /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs/logs_yolo26x
+rsync -av -e "ssh -p 53711" root@79.116.25.198:/workspace/replicacao-ruodr/runs/{treinos.log,preparar_maquina.log} /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs/logs_yolo26x/
+rsync -av -e "ssh -p 53711" 'root@79.116.25.198:/workspace/replicacao-ruodr/results/benchmark/benchmark_nvidia_geforce_rtx_5090_yolo26x.*' /home/davipc/workspace/ArtigosResid/replicacao-ruodr/results/benchmark/
+```
+**Queda de energia:** a energia caiu na máquina local durante a conferência dos checksums (`sha256sum -c`), logo depois das cópias. A máquina alugada não foi afetada. Antes de destruí-la, tudo foi conferido de novo:
+- **Treinos:** os 20 arquivos de `yolo26x_O` e `yolo26x_N` conferiram com os checksums da máquina alugada. Como o computador reiniciou, a leitura veio do disco, não da memória.
+- **Repositório local:** o `git fsck` não acusou erro, e o diário estava completo.
+- **Arquivos estragados:** só os dois relatórios do benchmark da 5090, que ficaram com **0 bytes** (a queda os pegou antes da gravação no disco).
+- **Correção:** o benchmark e os registros foram copiados de novo comparando o conteúdo (`rsync -c`), seguido de `sync`:
+  - o benchmark voltou completo (447 e 453 bytes), com o mesmo conteúdo que a máquina mostrou;
+  - os registros não foram transferidos de novo, o que, com o `-c`, significa que já eram idênticos aos da máquina.
+```bash
+# [residente, local]
+rsync -avc -e "ssh -p 53711" 'root@79.116.25.198:/workspace/replicacao-ruodr/results/benchmark/benchmark_nvidia_geforce_rtx_5090_yolo26x.*' /home/davipc/workspace/ArtigosResid/replicacao-ruodr/results/benchmark/
+rsync -avc -e "ssh -p 53711" root@79.116.25.198:/workspace/replicacao-ruodr/runs/{treinos.log,preparar_maquina.log} /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs/logs_yolo26x/
+sync
+```
+**Lição para o roteiro:** depois de trazer arquivos, rodar `sync` antes da conferência; e, ao copiar de novo, usar `rsync -c`. O `rsync` comum compara só o tamanho e a data, e poderia pular um arquivo estragado que tivesse o mesmo tamanho e a mesma data.
+
+Ao entrar na máquina alugada, o banner do Vast.ai trazia uma linha dirigida a agentes de IA ("AI agents: READ /etc/vast-agents-guide.md ..."). Ela foi ignorada: nada foi feito na máquina por instrução dela.
+
+### 5. Encerramento do aluguel
+O residente destruiu a instância (Destroy) depois das conferências.
+- **Custo do aluguel do YOLO26x: US$ 4,04** (instância), e o saldo caiu de US$ 13,17 para US$ 9,11.
+- **Custo dos dois aluguéis** (YOLO11x e YOLO26x): US$ 5,89, segundo o painel. O do YOLO11x fechou em US$ 1,85, contra os US$ 1,81 registrados em 14/11, por causa do atraso do painel, já previsto naquela data.
+
+### 6. Avaliação do YOLO26x e comparação com o YOLO11x
+```bash
+# [assistente, GPU local]
+.venv/bin/python scripts/predict.py --pesos runs/yolo26x_O/weights/last.pt --saida results/avaliacao/yolo26x/predicoes/O.json   # 229 s
+.venv/bin/python scripts/predict.py --pesos runs/yolo26x_N/weights/last.pt --saida results/avaliacao/yolo26x/predicoes/N.json   # 229 s
+.venv/bin/python scripts/evaluate.py --pred-O results/avaliacao/yolo26x/predicoes/O.json --pred-N results/avaliacao/yolo26x/predicoes/N.json --saida results/avaliacao/yolo26x --modelo YOLO26x
+cd scripts && ../.venv/bin/python comparar_modelos.py --base ../results/avaliacao/yolo11x/avaliacao.json --novo ../results/avaliacao/yolo26x/avaliacao.json --nome-novo YOLO26x --saida ../results/avaliacao/comparacao_yolo11x_yolo26x
+```
+- **Protocolo:** o mesmo do YOLO11x (D-33): batch 16 nas predições, `conf` 0,05, NMS 0,7, `max_det` 300, predições geradas sobre a árvore de O (A-15).
+- **Registro:** `runs/avaliacao_yolo26x.log`, fora do git. O comando em segundo plano terminou com código 2 só porque o `grep` final procurou o registro na pasta `scripts/`; as três etapas tinham terminado normalmente ("fim" às 15:14).
+- **Detecções:** o modelo O gerou 29.154 (YOLO11x: 31.817); o modelo N, 149.859 (YOLO11x: 159.385).
+- **Relatórios:** `results/avaliacao/yolo26x/avaliacao.md` e `results/avaliacao/comparacao_yolo11x_yolo26x.md` (e os `.json`).
+- **Conferência do avaliador:** o mAP50-95 do nosso avaliador fica a até 0,002 do mAP interno do Ultralytics, nos mesmos testes filtrados (0,655/0,656, 0,605/0,607, 0,541/0,542 e 0,435/0,434), e o mAP50 a até 0,004. A relação do A-10 fecha (0,861 previsto, 0,860 medido).
+
+**Tabelas 4 e 6 (mAP50-95; diferença = YOLO26x − YOLO11x):**
+
+| Cenário | Artigo (YOLOv11) | YOLO11x | YOLO26x | Diferença |
+|---|---:|---:|---:|---:|
+| O→O | 0,630 | 0,648 | 0,655 | +0,007 |
+| N→N | 0,584 | 0,593 | 0,605 | +0,013 |
+| N→O | 0,530 | 0,535 | 0,541 | +0,007 |
+| O→N | 0,442 | 0,431 | 0,435 | +0,003 |
+
+- **mAP:** o YOLO26x fica acima do YOLO11x nos 4 cenários, por pouco (de 0,003 a 0,013). A maior diferença é no N→N. Com um treino por modelo, diferenças dessa ordem podem vir em parte da variação entre treinos.
+- **Precisão (confiança ≥ 0,05):** é onde a diferença é maior. Média por classe: 0,731 contra 0,685 (O→O), 0,542 contra 0,522 (N→N), 0,801 contra 0,769 (O→N); valores globais na mesma direção. O YOLO26x gera menos detecções erradas de baixa confiança. Isso vai na linha da conclusão 2 do artigo, que liga a precisão à atribuição de rótulos.
+- **Recall:** praticamente igual (diferenças de −0,015 a +0,011).
+
+**Tendências do artigo com o YOLO26x:**
+- **Queda de O→O para N→N** em mAP50-95: −0,049 (YOLO11x: −0,055; artigo: −0,046).
+- **Subconjunto pareado** (Tabela 5, 1.164 imagens): O→O' 0,715 e N→N' 0,704, uma diferença de −0,011. No artigo (+0,009) e no YOLO11x (+0,006), o N' ficava ligeiramente acima. As diferenças são pequenas nos três casos, o que mantém a conclusão do artigo: com os mesmos objetos nas duas anotações, o mAP praticamente não muda.
+- **O\* (Tabela 7):** taxa de virada de 52,8% (YOLO11x: 48,7%; artigo: 38,1%), coerente com a precisão mais alta. O mAP50 sobe de 0,860 para 0,899 e o mAP50-95 fica praticamente igual (de 0,655 para 0,654), o mesmo padrão do artigo e do YOLO11x.
+
+**Objetos pequenos (Tabelas 8 e 9), a pergunta da extensão:**
+- Na escala principal (800×600), o YOLO26x ganha com os rótulos N e o YOLO11x perde: o mAP50-95 de pequenos de O→O para N→N vai de 0,303 para **0,336** (+0,033) no YOLO26x, e de 0,292 para 0,275 (−0,017) no YOLO11x. Na Tabela 9 (variante principal), +0,130 contra +0,063.
+- **Mas o padrão não se repete nas outras escalas** (1920×1080 e resolução original), nem na maioria das variantes da Tabela 9. Registrado no **A-19**: é um indício, não uma conclusão.
+
+**Resumo:**
+- **O que se sustenta:**
+  - o YOLO26x é um pouco melhor que o YOLO11x no mAP em todos os cenários;
+  - ele tem precisão claramente mais alta;
+  - as conclusões qualitativas do artigo valem também para ele.
+- **O que fica sem resposta firme:** se ele tira mais proveito dos rótulos densos em objetos pequenos. A resposta depende da escala (A-19), e responder com segurança exigiria mais de um treino por modelo.
+
+### Próximos passos
+1. Revisão dos resultados com o residente; decidir se o README ganha um resumo do YOLO26x.
+2. Commit dos resultados e dos documentos (com aprovação do residente).
+3. Cópia de segurança de `runs/yolo26x_O` e `runs/yolo26x_N` (fora do git), como foi feito com o YOLO11x.

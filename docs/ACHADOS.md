@@ -242,6 +242,30 @@ Notação: **O** = anotações originais do RUOD; **N** = anotações novas do R
 - **DynYOLO:** o artigo diz que os aumentos simples entram nas 15 últimas épocas; nas configurações do repositório (DUO e COCO), entram nas 20 últimas (`stage2_num_epochs = 20`). A configuração para o RUOD não foi publicada. O repositório também usa média móvel dos pesos (EMA) e precisão mista (AMP), que o artigo não menciona.
 - **Tratamento:** D-30 e D-31 (propostas). Se o DynYOLO for treinado, a diferença de épocas vira uma decisão própria.
 
+## A-19. A vantagem do YOLO26x em objetos pequenos com os rótulos N depende da escala usada para definir "pequeno"
+
+- **Contexto:** avaliação do YOLO26x (extensão, D-32), em 17/11/2026. Fontes: `results/avaliacao/yolo26x/` e `results/avaliacao/comparacao_yolo11x_yolo26x.md`. A pergunta da extensão é se o YOLO26x, que tem uma atribuição de rótulos voltada para objetos pequenos (STAL), ganha mais que o YOLO11x ao passar dos rótulos O para os N.
+- **Na escala principal (800×600, D-15)**, a resposta parece ser sim:
+  - mAP50-95 de pequenos de O→O para N→N: −0,017 no YOLO11x e **+0,033** no YOLO26x;
+  - em N→N, 0,336 contra 0,275 do YOLO11x;
+  - Tabela 9, variante principal: +0,063 no YOLO11x e **+0,130** no YOLO26x.
+- **Nas outras escalas, o padrão não se repete:**
+
+  | Escala | Variação de pequenos, O→O → N→N: YOLO11x | YOLO26x |
+  |---|---:|---:|
+  | 800×600 (principal) | −0,017 | +0,033 |
+  | 1920×1080 | +0,057 | −0,001 |
+  | resolução original | +0,034 | +0,014 |
+
+  Na Tabela 9, o YOLO26x ganha mais que o YOLO11x em 2 das 6 combinações de variante do UIQM e escala (as duas em 800×600) e menos nas outras 4.
+- **Por que acontece:** o limite de "pequeno" é fixo (32² pixels), mas a escala muda quais objetos entram nessa faixa.
+  - Em 800×600, um objeto de uma imagem de 1920×1080 é "pequeno" se tiver menos de uns 77×77 pixels na imagem original.
+  - Em 1920×1080, só os realmente minúsculos são "pequenos". No RUOD original, eles são poucos (522 caixas na Tabela 1), o que deixa o valor de O→O instável.
+  - Os dois modelos diferem justamente nesses objetos de tamanho intermediário.
+- **Consequência:** "o YOLO26x tira mais proveito dos rótulos densos em objetos pequenos" só vale na escala principal. Não é robusto à definição de tamanho, e há um treino só por modelo e por domínio. Fica como **indício, não como conclusão**.
+- **O que é robusto entre as escalas:** o mAP geral, que não depende da escala; a precisão mais alta do YOLO26x; e as tendências do artigo (queda de O→O para N→N, subconjunto pareado praticamente igual, efeito do O\*).
+- **O que resolveria:** mais de um treino por modelo (seeds diferentes), para medir a variação de um treino para outro; e uma análise por faixas de tamanho em pixels da imagem original, em vez de uma única escala.
+
 ## Nota: o modo offline impediu uma instalação automática
 
 Ao gerar predições com `save_json=True`, o Ultralytics 8.4 tentou instalar sozinho o pacote `faster-coco-eval` (aviso "requirements: AutoUpdate skipped (offline)"). O `YOLO_OFFLINE=1` dos scripts (D-16) bloqueou a instalação. Não há efeito nas predições, que são gravadas antes dessa etapa.

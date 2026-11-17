@@ -13,7 +13,7 @@ Nada foi instalado nem baixado. A análise usou:
 
 O documento tem duas partes:
 - **Parte A (replicação):** Faster R-CNN, RetinaNet e DynYOLO, os outros três detectores do artigo. Há valores do artigo para comparar.
-- **Parte B (extensão):** modelos mais novos ou feitos para imagens subaquáticas e objetos pequenos, que o artigo não testou. Não há valores do artigo para eles; a comparação é com o YOLO11x replicado, no mesmo protocolo. É a parte que pode trazer algo novo ao TCC.
+- **Parte B (extensão):** modelos mais novos ou feitos para imagens subaquáticas e objetos pequenos, que o artigo não testou. Não há valores do artigo para eles; a comparação é com o YOLO11x replicado, no mesmo protocolo. Pode trazer algo novo ao TCC.
 
 Termos usados:
 - **iteração:** um passo do otimizador com um lote (batch) de imagens;
