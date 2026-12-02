@@ -21,7 +21,7 @@ Termos usados:
 - **cronograma (schedule):** quantas iterações o treino dura e quando a taxa de aprendizado (LR) muda;
 - **atribuição de rótulos:** a regra que decide, durante o treino, qual predição do modelo é responsável por qual caixa do gabarito. O artigo usa essa regra para explicar as diferenças entre os detectores (Seção VII).
 
-Os preços são os do Vast.ai usados no YOLO: US$ 0,44 a 0,57/h por RTX 4090. Os tempos não medidos são estimativas e estão marcados assim. Para comparar: os dois YOLO11x custaram US$ 1,81, e o saldo na conta é de US$ 13,17.
+Os preços são os do Vast.ai usados no YOLO: US$ 0,44 a 0,57/h por RTX 4090. Os tempos não medidos são estimativas e estão marcados assim. Para comparar: os dois YOLO11x custaram US$ 1,81.
 
 ## 1. Resumo e recomendação
 

@@ -618,7 +618,6 @@ MODELO=weights/yolo11n.pt bash scripts/rodar_treinos.sh --epochs 1 --fraction 0.
 
 ### 3. Aluguel da máquina e correção na etapa 1 do script
 A Califórnia (m:150327) foi alugada por outra pessoa antes da decisão. O residente alugou então a **Oregon, m:71063**:
-- host 24953, instância 60690210;
 - 1x RTX 4090 de 24 GB, driver 615.71.09, CUDA máximo 13.4;
 - EPYC 7642 com 24 núcleos, 64 GB de RAM, disco de 60 GB;
 - confiabilidade de 99,91%;
@@ -678,7 +677,7 @@ bash scripts/rodar_treinos.sh
 ### 7. Encerramento do aluguel
 O residente destruiu a instância (Destroy) depois de conferir as cópias, e fez o push dos commits `008aea1` e `d04e367`. Na página de cobrança do Vast.ai, o gasto corrente ficou em US$ 0,00/h, sem nenhuma instância ativa.
 
-**Custo total do aluguel: US$ 1,81**, para a preparação da máquina e os dois treinos completos com o batch 16 do artigo, em cerca de 3,8 h de instância. O painel avisa que a atividade recente pode aparecer com atraso, então o valor pode subir alguns centavos de transferência. Saldo restante na conta: US$ 13,17.
+**Custo total do aluguel: US$ 1,81**, para a preparação da máquina e os dois treinos completos com o batch 16 do artigo, em cerca de 3,8 h de instância. O painel avisa que a atividade recente pode aparecer com atraso, então o valor pode subir alguns centavos de transferência.
 
 ### Próximos passos
 1. Predições dos dois modelos na GPU local (`scripts/predict.py`) e avaliação (`scripts/evaluate.py`), gerando as Tabelas 4 a 9 em `results/avaliacao/yolo11x/`.
@@ -948,7 +947,6 @@ Commit `2d3bc46` (autorizado pelo residente): análise, decisões D-18 e D-30 a 
 - O filtro "CUDA Version Min" do Vast.ai, ajustado para 13.2, não tirou da lista as ofertas com Max CUDA 12.8 a 13.1. Foi preciso conferir oferta por oferta.
 
 **Máquina alugada:** Espanha, m:45008:
-- host 309734, instância 61079071, IP 79.116.25.198;
 - 1x RTX 5090 de 32 GB, Max CUDA 13.4;
 - AMD EPYC 9334 com 16 núcleos alocados, 64 GB de RAM;
 - PCIe 5.0 16x, disco WD_BLACK SN850X, 6.886 Mbps de recebimento;
@@ -960,8 +958,8 @@ Imagem do contêiner: `vastai/base-image_cuda-13.4.2-auto` (template NVIDIA CUDA
 ### 2. Preparação da máquina
 ```bash
 # [residente, local]
-ssh -p 53711 root@79.116.25.198
-rsync -av --no-owner --no-group -e "ssh -p 53711" --exclude .venv --exclude data --exclude runs --exclude weights --exclude predicoes /home/davipc/workspace/ArtigosResid/replicacao-ruodr root@79.116.25.198:/workspace/
+ssh -p PORTA root@ENDERECO
+rsync -av --no-owner --no-group -e "ssh -p PORTA" --exclude .venv --exclude data --exclude runs --exclude weights --exclude predicoes /home/davipc/workspace/ArtigosResid/replicacao-ruodr root@ENDERECO:/workspace/
 # [residente, na máquina alugada]
 cd /workspace/replicacao-ruodr && NOME=yolo26x bash scripts/preparar_maquina.sh
 ```
@@ -1006,10 +1004,10 @@ Os comandos do roteiro trariam o `treinos.log`, o `preparar_maquina.log` e os ch
 # [residente, na máquina alugada]
 cd /workspace/replicacao-ruodr/runs && find yolo26x_O yolo26x_N -type f -print0 | sort -z | xargs -0 sha256sum > checksums_yolo26x.sha256
 # [residente, local]
-rsync -av -e "ssh -p 53711" root@79.116.25.198:/workspace/replicacao-ruodr/runs/{yolo26x_O,yolo26x_N,checksums_yolo26x.sha256} /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs/
+rsync -av -e "ssh -p PORTA" root@ENDERECO:/workspace/replicacao-ruodr/runs/{yolo26x_O,yolo26x_N,checksums_yolo26x.sha256} /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs/
 mkdir -p /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs/logs_yolo26x
-rsync -av -e "ssh -p 53711" root@79.116.25.198:/workspace/replicacao-ruodr/runs/{treinos.log,preparar_maquina.log} /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs/logs_yolo26x/
-rsync -av -e "ssh -p 53711" 'root@79.116.25.198:/workspace/replicacao-ruodr/results/benchmark/benchmark_nvidia_geforce_rtx_5090_yolo26x.*' /home/davipc/workspace/ArtigosResid/replicacao-ruodr/results/benchmark/
+rsync -av -e "ssh -p PORTA" root@ENDERECO:/workspace/replicacao-ruodr/runs/{treinos.log,preparar_maquina.log} /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs/logs_yolo26x/
+rsync -av -e "ssh -p PORTA" 'root@ENDERECO:/workspace/replicacao-ruodr/results/benchmark/benchmark_nvidia_geforce_rtx_5090_yolo26x.*' /home/davipc/workspace/ArtigosResid/replicacao-ruodr/results/benchmark/
 ```
 **Queda de energia:** a energia caiu na máquina local durante a conferência dos checksums (`sha256sum -c`), logo depois das cópias. A máquina alugada não foi afetada. Antes de destruí-la, tudo foi conferido de novo:
 - **Treinos:** os 20 arquivos de `yolo26x_O` e `yolo26x_N` conferiram com os checksums da máquina alugada. Como o computador reiniciou, a leitura veio do disco, não da memória.
@@ -1020,8 +1018,8 @@ rsync -av -e "ssh -p 53711" 'root@79.116.25.198:/workspace/replicacao-ruodr/resu
   - os registros não foram transferidos de novo, o que, com o `-c`, significa que já eram idênticos aos da máquina.
 ```bash
 # [residente, local]
-rsync -avc -e "ssh -p 53711" 'root@79.116.25.198:/workspace/replicacao-ruodr/results/benchmark/benchmark_nvidia_geforce_rtx_5090_yolo26x.*' /home/davipc/workspace/ArtigosResid/replicacao-ruodr/results/benchmark/
-rsync -avc -e "ssh -p 53711" root@79.116.25.198:/workspace/replicacao-ruodr/runs/{treinos.log,preparar_maquina.log} /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs/logs_yolo26x/
+rsync -avc -e "ssh -p PORTA" 'root@ENDERECO:/workspace/replicacao-ruodr/results/benchmark/benchmark_nvidia_geforce_rtx_5090_yolo26x.*' /home/davipc/workspace/ArtigosResid/replicacao-ruodr/results/benchmark/
+rsync -avc -e "ssh -p PORTA" root@ENDERECO:/workspace/replicacao-ruodr/runs/{treinos.log,preparar_maquina.log} /home/davipc/workspace/ArtigosResid/replicacao-ruodr/runs/logs_yolo26x/
 sync
 ```
 **Lição para o roteiro:** depois de trazer arquivos, rodar `sync` antes da conferência; e, ao copiar de novo, usar `rsync -c`. O `rsync` comum compara só o tamanho e a data, e poderia pular um arquivo estragado que tivesse o mesmo tamanho e a mesma data.
@@ -1030,7 +1028,7 @@ Ao entrar na máquina alugada, o banner do Vast.ai trazia uma linha dirigida a a
 
 ### 5. Encerramento do aluguel
 O residente destruiu a instância (Destroy) depois das conferências.
-- **Custo do aluguel do YOLO26x: US$ 4,04** (instância), e o saldo caiu de US$ 13,17 para US$ 9,11.
+- **Custo do aluguel do YOLO26x: US$ 4,04** (instância).
 - **Custo dos dois aluguéis** (YOLO11x e YOLO26x): US$ 5,89, segundo o painel. O do YOLO11x fechou em US$ 1,85, contra os US$ 1,81 registrados em 14/11, por causa do atraso do painel, já previsto naquela data.
 
 ### 6. Avaliação do YOLO26x e comparação com o YOLO11x
@@ -1142,3 +1140,19 @@ cd ~/backup_modelos_ruodr && find ./repositorio_* -type f -print0 | sort -z | xa
 - os 4 modelos (YOLO11x e YOLO26x, O e N), com manifesto, `args.yaml` e perdas por época;
 - o repositório no commit `db4d65b`: documentos, tabelas artigo × replicação, comparação YOLO26x × YOLO11x, figuras, scripts e configurações;
 - os checksums de tudo.
+
+## 2026-12-02
+
+### 1. Revisão antes de tornar o repositório público
+**Por quê:** o residente vai tornar o repositório público, para que o link citado no documento de conclusão da residência funcione. Antes, pediu ao assistente que procurasse informação pessoal ou sensível nos arquivos e em todo o histórico do git.
+
+**Verificação (assistente, só leitura):**
+- `git log --all -p` sem senhas, tokens ou chaves;
+- nenhum arquivo apagado no histórico; dados, pesos e ambiente nunca foram versionados (`.gitignore`);
+- a Figura 5 do artigo, reproduzida em `results/secao4/figuras/a13_figura5_escalas.png`, pode ser usada com a citação: o artigo é publicado sob a licença CC BY 4.0.
+
+**Retirado (decisão do residente):**
+- do diário de 14/11 e de 17/11: os IDs de host e de instância das máquinas alugadas no Vast.ai e o IP e a porta SSH da máquina do YOLO26x. Nos comandos, ficaram `PORTA` e `ENDERECO`, como no roteiro;
+- do diário (14/11 e 17/11) e da análise de novos detectores: o saldo da conta no Vast.ai. Os custos dos aluguéis continuam.
+
+**O histórico do git não foi reescrito.** Reescrevê-lo mudaria todos os hashes, e o diário e os `manifesto.json` dos treinos citam os commits. Os dados retirados continuam nos commits antigos, mas as duas máquinas já foram destruídas, e o acesso a elas era só por chave SSH.
